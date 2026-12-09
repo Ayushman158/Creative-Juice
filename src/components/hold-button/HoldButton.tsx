@@ -1,10 +1,10 @@
 import { useEffect, useId, useRef } from "react";
 import type { ButtonHTMLAttributes, CSSProperties, ReactNode } from "react";
-import { useAnimate, useReducedMotionConfig } from "motion/react";
+import { motion, useAnimate, useReducedMotionConfig } from "motion/react";
 import type { Transition } from "motion/react";
 import { JUICE } from "./juice";
 import type { Juice } from "./juice";
-import { Liquid } from "./Liquid";
+import { AboveLiquid, Liquid } from "./Liquid";
 import { useHold } from "./useHold";
 import type { HoldState } from "./useHold";
 import "./HoldButton.css";
@@ -44,7 +44,16 @@ export interface HoldButtonProps
   twoPressFallback?: boolean;
   /** Called on every state change. Handy for debugging or analytics. */
   onStateChange?: (state: HoldState) => void;
+  /**
+   * Experimental, for comparing surface directions. "solid" is the shipped look.
+   * frost: frosted matte vessel, juice seen through it.
+   * backlit: jelly lit from behind.
+   * hybrid: frosted shell, backlit juice.
+   */
+  surface?: Surface;
 }
+
+export type Surface = "solid" | "frost" | "backlit" | "hybrid";
 
 function seconds(ms: number) {
   const s = Math.round(ms / 100) / 10;
@@ -55,7 +64,6 @@ const ANNOUNCE: Partial<Record<HoldState, string>> = {
   holding: "Holding",
   armed: "Press again to confirm",
   working: "Working",
-  confirmed: "Confirmed",
 };
 
 export function HoldButton({
@@ -71,6 +79,7 @@ export function HoldButton({
   resetAfter = 1800,
   twoPressFallback = true,
   onStateChange,
+  surface = "solid",
   className,
   style,
   "aria-describedby": describedBy,
@@ -117,6 +126,7 @@ export function HoldButton({
     if (state === "draining" && from === "holding") announce("Cancelled");
     else if (state === "draining" && from === "armed") announce("Cancelled");
     else if (state === "failed") announce(failMessage ?? failedLabel);
+    else if (state === "confirmed") announce(confirmedLabel);
     else if (ANNOUNCE[state]) announce(ANNOUNCE[state]!);
 
     if (!el || !cfg.press) return;
@@ -163,10 +173,41 @@ export function HoldButton({
     { key: "holding", node: holdingLabel },
     { key: "armed", node: "Press again to confirm" },
     { key: "working", node: workingLabel },
-    { key: "confirmed", node: confirmedLabel },
+    {
+      key: "confirmed",
+      node: (
+        <>
+          <svg className="cj-hold__check" viewBox="0 0 16 16" aria-hidden="true">
+            <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+          </svg>
+          {confirmedLabel}
+        </>
+      ),
+    },
     { key: "failed", node: failMessage ?? failedLabel, fit: true },
   ];
   if (!twoPressFallback) labels.splice(3, 1);
+
+  const frosted = surface === "frost" || surface === "hybrid";
+
+  const renderLabels = (copy: boolean) => (
+    <span className="cj-hold__labels" aria-hidden={copy || undefined}>
+      {/* Sizer keeps the width stable for the default failed label. */}
+      <span className="cj-hold__label cj-hold__label--sizer" aria-hidden="true">
+        {failedLabel}
+      </span>
+      {labels.map(({ key, node, fit }) => (
+        <span
+          key={key}
+          className={`cj-hold__label cj-hold__label--${key}${fit ? " cj-hold__label--fit" : ""}`}
+          data-on={showing === key || undefined}
+          aria-hidden={copy || showing !== key || undefined}
+        >
+          {node}
+        </span>
+      ))}
+    </span>
+  );
 
   const description = `Press and hold for ${seconds(holdDuration)} to confirm${
     twoPressFallback ? ", or press twice" : ""
@@ -178,8 +219,12 @@ export function HoldButton({
       data-state={state}
       data-juice={level}
       data-glow={cfg.glow || undefined}
+      data-surface={surface}
     >
       <span className="cj-hold-glow" aria-hidden="true" />
+      {surface === "hybrid" && level > 0 && (
+        <motion.span className="cj-hold-cast" aria-hidden="true" style={{ opacity: progress }} />
+      )}
       {cfg.confirm === "pulse" && state === "confirmed" && (
         <span className="cj-hold-pulse" aria-hidden="true" />
       )}
@@ -192,30 +237,32 @@ export function HoldButton({
         style={style as CSSProperties}
         data-state={state}
         data-juice={level}
+        data-surface={surface}
         aria-describedby={describedBy ? `${descId} ${describedBy}` : descId}
         aria-busy={state === "working" || undefined}
         {...handlers}
       >
-        <Liquid progress={progress} juice={level} state={state} />
+        <Liquid
+          progress={progress}
+          juice={level}
+          state={state}
+          shine={surface === "hybrid" && level > 0}
+          labelCopy={frosted ? renderLabels(true) : undefined}
+        />
         {cfg.gloss && <span className="cj-hold__gloss" aria-hidden="true" />}
         {cfg.sheen && <span className="cj-hold__sheen" aria-hidden="true" />}
-        {cfg.grain && <span className="cj-hold__grain" aria-hidden="true" />}
-        <span className="cj-hold__labels">
-          {/* Sizer keeps the width stable for the default failed label. */}
-          <span className="cj-hold__label cj-hold__label--sizer" aria-hidden="true">
-            {failedLabel}
-          </span>
-          {labels.map(({ key, node, fit }) => (
-            <span
-              key={key}
-              className={`cj-hold__label cj-hold__label--${key}${fit ? " cj-hold__label--fit" : ""}`}
-              data-on={showing === key || undefined}
-              aria-hidden={showing === key ? undefined : true}
-            >
-              {node}
+        {(cfg.grain || (frosted && level > 0)) && <span className="cj-hold__grain" aria-hidden="true" />}
+        {frosted ? (
+          <>
+            {/* In-flow ghost keeps the button sized to its longest label. */}
+            <span className="cj-hold__ghost" aria-hidden="true">
+              {renderLabels(true)}
             </span>
-          ))}
-        </span>
+            <AboveLiquid progress={progress}>{renderLabels(false)}</AboveLiquid>
+          </>
+        ) : (
+          renderLabels(false)
+        )}
       </button>
       <span id={descId} className="cj-visually-hidden">
         {description}

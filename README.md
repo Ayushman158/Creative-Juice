@@ -44,7 +44,7 @@ import { HoldButton } from "./components/hold-button";
 </HoldButton>
 ```
 
-If `onConfirm` returns a promise, the button stays full and shows "Working…" until it settles. If the promise resolves, it shows "Done". If it rejects, the liquid turns red, drains back and shows the error, then returns to idle so the person can try again. If the rejection is an `Error` with a message, that message is shown; otherwise `failedLabel` is.
+If `onConfirm` returns a promise, the button stays full and shows "Working…" until it settles. If the promise resolves, it shows the confirmed label with a check ("Done" by default; the demo uses "Deleted"). The colour does not change. If it rejects, the liquid turns red, drains back and shows the error, then returns to idle so the person can try again. If the rejection is an `Error` with a message, that message is shown; otherwise `failedLabel` is.
 
 ### Props
 
@@ -85,7 +85,7 @@ One prop sets the whole feel. All values live in `juice.ts`.
 | Fill | flat, linear | gently waving surface | larger wave |
 | Press | no scale | scales to 0.97, spring | squash and stretch, volume preserved |
 | Release early | linear drain | spring drain | spring drain with overshoot |
-| Confirm | turns green | green + soft pulse | green, wobble, droplets |
+| Confirm | label + check | label + check slides in, soft pulse | label + check, wobble, droplets |
 | Surface | flat | highlight + inner shadow | highlight, inner shadow, grain, glow |
 | Tap hint | text | text | text + shake |
 
@@ -97,13 +97,13 @@ One variable recolours the surface and the liquid. Every shade is derived from i
 .billing { --cj-liquid: #1d6fd8; }
 ```
 
-Set it on the button or on any parent. `--cj-liquid-accent` (default coral) tints the wave rim. The confirmed green and the failure red are separate on purpose.
+Set it on the button or on any parent. `--cj-liquid-accent` (default coral) tints the wave rim. Confirming keeps the liquid colour; only the failure red is separate, on purpose.
 
 ### Accessibility
 
 - A native `<button type="button">` with a visible `:focus-visible` ring (ink on cream, 7.2:1).
 - A hidden description, linked with `aria-describedby`: "Press and hold for 1.2 seconds to confirm, or press twice."
-- A polite live region announces Holding, Cancelled, Press again to confirm, Working, Confirmed and the failure message, only when the state changes.
+- A polite live region announces Holding, Cancelled, Press again to confirm, Working, the confirmed label (e.g. "Deleted") and the failure message, only when the state changes.
 - `aria-busy` while working.
 - **Two-press fallback (on by default):** for people who can't hold a key. A quick Space or Enter press arms the button ("Press again to confirm", about a third full). A second press within 4 seconds confirms. Escape, blur or waiting cancels. Pointer taps never arm, so a mouse double-click can't confirm a destructive action by accident.
 - Target size 56 px tall, at least 220 px wide.
@@ -125,8 +125,7 @@ Label contrast was measured on the rendered pixels behind the text, at every fil
 | `--cj-raspberry` | `#DB285C` | button, liquid | white label 4.70:1 |
 | `--cj-coral` | `#FF7043` | glow, wave rim tint | not used for text (2.6:1 on cream) |
 | `--cj-grape` | `#793BE8` | "Extra" accents | white 5.83:1 |
-| `--cj-green` | `#8FCB65` | confirmed only | |
-| `--cj-on-green` | 60% ink in black ≈ `#5F161F` | label on green | 6.72:1 (ink alone was 3.93) |
+| `--cj-green` | `#8FCB65` | not used by the button since confirm keeps the liquid colour | |
 | `--cj-error` | 70% ink in raspberry ≈ `#B1253F` | failed liquid | white 6.55:1 |
 
 Worst measured label contrast, at any fill level and juice level: 4.5:1 or better. Notes:

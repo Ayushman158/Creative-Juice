@@ -16,8 +16,6 @@
   /* Warm rim on the wave. Kept as dark as the surface so white text
      stays at AA where the crest passes behind it. */
   --_crest: color-mix(in srgb, color-mix(in srgb, var(--_liquid) 70%, var(--_accent)) 92%, black);
-  --_green: var(--cj-green, #8fcb65);
-  --_on-green: var(--cj-on-green, #5f161f);
   --_error: var(--cj-error, #b1253f);
   --_label: #fff;
 
@@ -138,16 +136,6 @@
   stroke: var(--_crest);
 }
 
-.cj-liquid__skin--green .cj-liquid__body {
-  background: linear-gradient(to top, color-mix(in srgb, var(--_green) 88%, black), var(--_green));
-}
-.cj-liquid__skin--green path {
-  fill: var(--_green);
-}
-.cj-liquid__skin--green .cj-liquid__crest {
-  stroke: color-mix(in srgb, var(--_green) 45%, white);
-}
-
 .cj-liquid__skin--error .cj-liquid__body {
   background: linear-gradient(to top, color-mix(in srgb, var(--_error) 80%, black), var(--_error));
 }
@@ -212,10 +200,6 @@
     linear-gradient(to bottom, color-mix(in srgb, var(--_liquid) 92%, white), var(--_liquid) 38%);
 }
 
-.cj-hold[data-juice="1"][data-state="confirmed"],
-.cj-hold[data-juice="2"][data-state="confirmed"] {
-  border-color: color-mix(in srgb, var(--_green) 60%, white);
-}
 .cj-hold[data-juice="1"][data-state="failed"],
 .cj-hold[data-juice="2"][data-state="failed"] {
   border-color: color-mix(in srgb, var(--_error) 60%, white);
@@ -290,13 +274,13 @@
   opacity: 0;
 }
 
-/* Level 1 confirm: soft green pulse ring. */
+/* Level 1 confirm: soft pulse ring in the liquid colour. */
 .cj-hold-pulse {
   position: absolute;
   inset: 0;
   border-radius: 999px;
   pointer-events: none;
-  border: 2px solid var(--cj-green, #8fcb65);
+  border: 2px solid color-mix(in srgb, var(--cj-liquid, #db285c) 70%, transparent);
   animation: cj-pulse 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
@@ -340,9 +324,47 @@
   text-align: center;
 }
 
+/* Confirmed: label with a check, liquid colour unchanged. */
 .cj-hold__label--confirmed {
-  color: var(--_on-green);
-  text-shadow: 0 1px 0 rgb(255 255 255 / 0.25);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.cj-hold__check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Level 1+: labels slide as they swap, the check pops in. */
+.cj-hold:not([data-juice="0"]) .cj-hold__label {
+  transform: translateY(6px);
+  transition:
+    opacity 240ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 240ms;
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__label[data-on] {
+  transform: none;
+  transition:
+    opacity 240ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__label--sizer {
+  transform: none;
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__check {
+  transform: scale(0.5);
+  transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms;
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__label[data-on] .cj-hold__check {
+  transform: none;
 }
 
 /* ---------- Keyframes ---------- */
@@ -434,5 +456,260 @@
   }
   .cj-hold:focus-visible {
     outline-color: Highlight;
+  }
+}
+
+/* =====================================================================
+   Experimental surfaces, for comparison (surface prop).
+   solid is the shipped look; these three follow the moodboard notes.
+   ===================================================================== */
+
+.cj-hold {
+  --_on-frost: color-mix(in srgb, var(--_liquid) 56%, black);
+  --_on-juice: #fff8ec;
+}
+
+/* Shared: label clips for frosted surfaces */
+.cj-hold__ghost {
+  display: grid;
+  visibility: hidden;
+}
+
+.cj-above {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.cj-above__clip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(-100% - 21px);
+  height: calc(100% + 14px);
+  overflow: hidden;
+}
+
+.cj-above__content,
+.cj-liquid__label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 28px;
+}
+
+.cj-above__content {
+  top: calc(100% + 7px);
+  height: calc((100% - 14px));
+}
+
+.cj-liquid__labelclip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  bottom: 0;
+  overflow: hidden;
+}
+
+.cj-liquid__label {
+  top: 7px;
+  height: calc(100% - 7px);
+}
+
+.cj-liquid__label .cj-hold__label {
+  color: var(--_on-juice);
+  text-shadow: 0 1px 1px rgb(70 0 20 / 0.35);
+}
+.cj-liquid__label /* Confirmed: label with a check, liquid colour unchanged. */
+.cj-hold__label--confirmed {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.cj-hold__check {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Level 1+: labels slide as they swap, the check pops in. */
+.cj-hold:not([data-juice="0"]) .cj-hold__label {
+  transform: translateY(6px);
+  transition:
+    opacity 240ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
+    visibility 0s linear 240ms;
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__label[data-on] {
+  transform: none;
+  transition:
+    opacity 240ms ease,
+    transform 320ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__label--sizer {
+  transform: none;
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__check {
+  transform: scale(0.5);
+  transition: transform 380ms cubic-bezier(0.34, 1.56, 0.64, 1) 60ms;
+}
+.cj-hold:not([data-juice="0"]) .cj-hold__label[data-on] .cj-hold__check {
+  transform: none;
+}
+
+.cj-above .cj-hold__label {
+  color: var(--_on-frost);
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.55);
+}
+
+/* ---------- Frosted cup: milky matte vessel, juice seen through it ---------- */
+
+.cj-hold[data-surface="frost"],
+.cj-hold[data-surface="hybrid"] {
+  background: color-mix(in srgb, var(--_liquid) 9%, #fff);
+  border-color: color-mix(in srgb, var(--_liquid) 22%, white);
+}
+
+.cj-hold[data-surface="frost"][data-juice="1"],
+.cj-hold[data-surface="frost"][data-juice="2"],
+.cj-hold[data-surface="hybrid"][data-juice="1"],
+.cj-hold[data-surface="hybrid"][data-juice="2"] {
+  background:
+    radial-gradient(120% 90% at 50% 120%, color-mix(in srgb, var(--_liquid) 16%, #fff), transparent 70%),
+    linear-gradient(to bottom, #fff, color-mix(in srgb, var(--_liquid) 10%, #fff));
+  border-color: color-mix(in srgb, var(--_liquid) 20%, white);
+}
+
+/* Matte frost over everything, juice included: soft milky rim, no sharp gloss. */
+.cj-hold[data-surface="frost"] .cj-hold__gloss,
+.cj-hold[data-surface="hybrid"] .cj-hold__gloss {
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0) 30%),
+    linear-gradient(to top, rgb(255 255 255 / 0.18), rgb(255 255 255 / 0) 22%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.7),
+    inset 0 0 12px 1px rgb(255 255 255 / 0.4),
+    inset 0 -6px 12px -8px color-mix(in srgb, var(--_liquid) 40%, transparent);
+}
+
+/* Juice seen through frost: softer, a milky haze at the surface. */
+.cj-hold[data-surface="frost"]:not([data-juice="0"]) .cj-liquid__skin--juice .cj-liquid__body {
+  background:
+    linear-gradient(to bottom, rgb(255 255 255 / 0.16), rgb(255 255 255 / 0) 12px),
+    linear-gradient(to top, var(--_deep), var(--_top));
+}
+.cj-hold[data-surface="frost"] .cj-liquid__wave--back {
+  opacity: 0.4;
+}
+
+.cj-hold[data-surface="frost"] .cj-hold__grain,
+.cj-hold[data-surface="hybrid"] .cj-hold__grain {
+  opacity: 0.1;
+  mix-blend-mode: multiply;
+}
+
+.cj-hold-wrap[data-surface="frost"] .cj-hold-glow,
+.cj-hold-wrap[data-surface="hybrid"] .cj-hold-glow {
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--cj-liquid, #db285c) 45%, transparent);
+}
+
+/* ---------- Backlit jelly: lit from behind, thick saturated rim ---------- */
+
+.cj-hold[data-surface="backlit"][data-juice="1"],
+.cj-hold[data-surface="backlit"][data-juice="2"] {
+  border-color: color-mix(in srgb, var(--_liquid) 70%, black);
+  background:
+    radial-gradient(70% 120% at 50% 62%, var(--_liquid) 0%, var(--_liquid) 40%, color-mix(in srgb, var(--_liquid) 72%, black) 100%);
+}
+
+.cj-hold[data-surface="backlit"] .cj-hold__gloss {
+  background:
+    /* wet specular streak, top-left, like the strawberry */
+    radial-gradient(12% 16% at 15% 19%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 100%),
+    radial-gradient(6% 10% at 86% 22%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.55),
+    /* light coming through at the bottom edge */
+    inset 0 -5px 8px -4px color-mix(in srgb, var(--_accent) 55%, white),
+    inset 0 0 0 1px rgb(255 255 255 / 0.12);
+}
+
+/* Juice is lit too: deeper rim, glowing middle. */
+.cj-hold[data-surface="backlit"]:not([data-juice="0"]) .cj-liquid__skin--juice .cj-liquid__body,
+.cj-hold[data-surface="hybrid"]:not([data-juice="0"]) .cj-liquid__skin--juice .cj-liquid__body {
+  background:
+    radial-gradient(60% 140% at 50% 10%, color-mix(in srgb, var(--_top) 80%, var(--_accent)) 0%, transparent 75%),
+    linear-gradient(to top, var(--_deep), var(--_top));
+}
+
+/* Coloured cast light on the page, like the asterisk's shadow. */
+.cj-hold-wrap[data-surface="backlit"]:not([data-juice="0"]) .cj-hold-glow {
+  opacity: 0.85;
+  inset: 14px 18px 6px;
+  box-shadow: 0 18px 28px -6px color-mix(in srgb, var(--cj-liquid, #db285c) 60%, transparent);
+}
+
+/* ---------- Hybrid: frosted shell, backlit juice ---------- */
+
+/* Wet highlight riding the juice surface, kept left of the label. */
+.cj-liquid__shine {
+  position: absolute;
+  top: 17px;
+  left: 9%;
+  width: 15%;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0), rgb(255 255 255 / 0.55), rgb(255 255 255 / 0));
+}
+
+/* Light passing through the juice onto the page: grows as it fills. */
+.cj-hold-cast {
+  position: absolute;
+  inset: 18px 18px 6px;
+  border-radius: 999px;
+  pointer-events: none;
+  z-index: -1;
+  box-shadow: 0 20px 28px -6px color-mix(in srgb, var(--cj-liquid, #db285c) 55%, transparent);
+}
+
+/* Confirmed and failed rims follow the liquid in every surface. */
+.cj-hold[data-surface][data-juice][data-state="confirmed"] {
+  /* The liquid is full: match it underneath so no edge pixel shows through. */
+  background: var(--_top);
+}
+.cj-hold[data-surface][data-juice][data-state="failed"] {
+  border-color: color-mix(in srgb, var(--_error) 60%, white);
+}
+
+/* Level 0 has no rim: keep the surface colour out of the transparent
+   border, so no ring shows around the full liquid. */
+.cj-hold[data-juice="0"]:not([data-surface="frost"]):not([data-surface="hybrid"]) {
+  background-clip: padding-box;
+}
+
+@media (forced-colors: active) {
+  .cj-above .cj-hold__label,
+  .cj-liquid__label .cj-hold__label {
+    forced-color-adjust: none;
+    color: CanvasText;
+    background: Canvas;
+    padding: 4px 10px;
+    border-radius: 999px;
+    text-shadow: none;
+  }
+  .cj-hold-cast,
+  .cj-liquid__shine {
+    display: none;
   }
 }
