@@ -15,11 +15,13 @@ export interface JuiceLevel {
   releaseSpring: Transition;
   /** Bounce of the early-release drain. null = linear drain. */
   drainBounce: number | null;
-  confirm: "color" | "pulse" | "wobble";
-  /** Specular highlight + inner shadow on the surface. */
+  /** Confirm extras on top of the label + check swap. */
+  confirm: "label" | "pulse" | "wobble";
+  /** Matte frost layer: milky rim and soft top light over shell and juice. */
   gloss: boolean;
+  /** Frost grain. */
   grain: boolean;
-  /** Coral glow behind the button. Hover always adds glow from level 1. */
+  /** Soft glow behind the button. Hover adds it from level 1. */
   glow: boolean;
   droplets: number;
   shake: boolean;
@@ -35,7 +37,7 @@ export const JUICE: Record<Juice, JuiceLevel> = {
     pressSpring: { duration: 0 },
     releaseSpring: { duration: 0 },
     drainBounce: null,
-    confirm: "color",
+    confirm: "label",
     gloss: false,
     grain: false,
     glow: false,
@@ -52,7 +54,7 @@ export const JUICE: Record<Juice, JuiceLevel> = {
     drainBounce: 0,
     confirm: "pulse",
     gloss: true,
-    grain: false,
+    grain: true,
     glow: false,
     droplets: 0,
     shake: false,

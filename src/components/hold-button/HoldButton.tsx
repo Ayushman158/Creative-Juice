@@ -44,16 +44,7 @@ export interface HoldButtonProps
   twoPressFallback?: boolean;
   /** Called on every state change. Handy for debugging or analytics. */
   onStateChange?: (state: HoldState) => void;
-  /**
-   * Experimental, for comparing surface directions. "solid" is the shipped look.
-   * frost: frosted matte vessel, juice seen through it.
-   * backlit: jelly lit from behind.
-   * hybrid: frosted shell, backlit juice.
-   */
-  surface?: Surface;
 }
-
-export type Surface = "solid" | "frost" | "backlit" | "hybrid";
 
 function seconds(ms: number) {
   const s = Math.round(ms / 100) / 10;
@@ -79,7 +70,6 @@ export function HoldButton({
   resetAfter = 1800,
   twoPressFallback = true,
   onStateChange,
-  surface = "solid",
   className,
   style,
   "aria-describedby": describedBy,
@@ -188,8 +178,6 @@ export function HoldButton({
   ];
   if (!twoPressFallback) labels.splice(3, 1);
 
-  const frosted = surface === "frost" || surface === "hybrid";
-
   const renderLabels = (copy: boolean) => (
     <span className="cj-hold__labels" aria-hidden={copy || undefined}>
       {/* Sizer keeps the width stable for the default failed label. */}
@@ -219,10 +207,9 @@ export function HoldButton({
       data-state={state}
       data-juice={level}
       data-glow={cfg.glow || undefined}
-      data-surface={surface}
     >
       <span className="cj-hold-glow" aria-hidden="true" />
-      {surface === "hybrid" && level > 0 && (
+      {level > 0 && (
         <motion.span className="cj-hold-cast" aria-hidden="true" style={{ opacity: progress }} />
       )}
       {cfg.confirm === "pulse" && state === "confirmed" && (
@@ -237,7 +224,6 @@ export function HoldButton({
         style={style as CSSProperties}
         data-state={state}
         data-juice={level}
-        data-surface={surface}
         aria-describedby={describedBy ? `${descId} ${describedBy}` : descId}
         aria-busy={state === "working" || undefined}
         {...handlers}
@@ -246,23 +232,17 @@ export function HoldButton({
           progress={progress}
           juice={level}
           state={state}
-          shine={surface === "hybrid" && level > 0}
-          labelCopy={frosted ? renderLabels(true) : undefined}
+          shine={level > 0}
+          labelCopy={renderLabels(true)}
         />
         {cfg.gloss && <span className="cj-hold__gloss" aria-hidden="true" />}
         {cfg.sheen && <span className="cj-hold__sheen" aria-hidden="true" />}
-        {(cfg.grain || (frosted && level > 0)) && <span className="cj-hold__grain" aria-hidden="true" />}
-        {frosted ? (
-          <>
-            {/* In-flow ghost keeps the button sized to its longest label. */}
-            <span className="cj-hold__ghost" aria-hidden="true">
-              {renderLabels(true)}
-            </span>
-            <AboveLiquid progress={progress}>{renderLabels(false)}</AboveLiquid>
-          </>
-        ) : (
-          renderLabels(false)
-        )}
+        {cfg.grain && <span className="cj-hold__grain" aria-hidden="true" />}
+        {/* In-flow ghost keeps the button sized to its longest label. */}
+        <span className="cj-hold__ghost" aria-hidden="true">
+          {renderLabels(true)}
+        </span>
+        <AboveLiquid progress={progress}>{renderLabels(false)}</AboveLiquid>
       </button>
       <span id={descId} className="cj-visually-hidden">
         {description}

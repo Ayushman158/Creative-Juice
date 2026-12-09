@@ -70,7 +70,7 @@ interface LiquidProps {
   state: HoldState;
   /** A second, light copy of the label, visible only inside the liquid. */
   labelCopy?: ReactNode;
-  /** Wet highlight riding the surface (hybrid). */
+  /** Wet highlight riding the surface (level 1+). */
   shine?: boolean;
 }
 
@@ -126,8 +126,8 @@ export function Liquid({ progress, juice, state, labelCopy, shine }: LiquidProps
 }
 
 /**
-  The part of the button above the liquid line. Used by the frosted
-  surfaces so the dark label never sits on top of the juice. Same
+  The part of the button above the liquid line, so the dark label never
+  sits on top of the juice. Same
   transform trick as the tank: the clip moves, its content counter-moves.
 */
 export function AboveLiquid({

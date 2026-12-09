@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig } from "motion/react";
 import { HoldButton } from "./components/hold-button";
-import type { HoldState, Juice, Surface } from "./components/hold-button";
+import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
 
 /** Set once the public repo exists. Links are hidden while empty. */
@@ -38,7 +38,6 @@ const FILES = [
 export default function App() {
   const params = new URLSearchParams(window.location.search);
   if (params.has("loop")) return <LoopMode />;
-  if (params.has("compare")) return <CompareMode />;
   return <Demo />;
 }
 
@@ -242,91 +241,3 @@ function LoopMode() {
   );
 }
 
-const SURFACES: { value: Surface; name: string; note: string }[] = [
-  { value: "solid", name: "Current", note: "Solid raspberry, highlight and inner shadow." },
-  { value: "frost", name: "Frosted cup", note: "A milky matte vessel; the juice shows through it. From the cup, basket and bag." },
-  { value: "backlit", name: "Backlit jelly", note: "Lit from behind: deep rim, wet highlight, coloured light on the page. From the asterisk, blob and strawberry." },
-  { value: "hybrid", name: "Hybrid", note: "Frosted shell with glowing juice inside, a wet shine on the surface and light cast as it fills." },
-];
-
-/** ?compare: the surface directions side by side. */
-function CompareMode() {
-  const [juice, setJuice] = useState<Juice>(1);
-  const [failNext, setFailNext] = useState(false);
-  const grid = useRef<HTMLDivElement>(null);
-  const [playing, setPlaying] = useState(false);
-
-  const onConfirm = useCallback(
-    () =>
-      new Promise<void>((resolve, reject) =>
-        setTimeout(() => (failNext ? reject(new Error("Couldn't delete")) : resolve()), 900),
-      ),
-    [failNext],
-  );
-
-  // Press and hold every button at once, so they can be compared frame by frame.
-  const playAll = async () => {
-    if (playing) return;
-    setPlaying(true);
-    const buttons = [...(grid.current?.querySelectorAll<HTMLButtonElement>(".cj-hold") ?? [])];
-    const send = (type: "pointerdown" | "pointerup") =>
-      buttons.forEach((b) =>
-        b.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true })),
-      );
-    send("pointerdown");
-    await sleep(650);
-    send("pointerup");
-    await sleep(1100);
-    send("pointerdown");
-    await sleep(1400);
-    send("pointerup");
-    await sleep(3200);
-    setPlaying(false);
-  };
-
-  return (
-    <div className="demo demo--wide">
-      <header className="demo__head">
-        <p className="demo__brand">Creative Juice · surface study</p>
-        <h1>Three directions</h1>
-        <p className="demo__lede">
-          Same button, same behaviour. Only the surface changes. Hold any of them, or play all four at once.
-        </p>
-      </header>
-
-      <div className="demo__controls compare__controls">
-        <fieldset className="seg" data-level={juice}>
-          <legend>Juice</legend>
-          {LEVELS.map((l) => (
-            <label key={l.value} className="seg__item">
-              <input type="radio" name="juice" value={l.value} checked={juice === l.value} onChange={() => setJuice(l.value)} />
-              <span>{l.label}</span>
-            </label>
-          ))}
-        </fieldset>
-        <label className="toggle">
-          <input type="checkbox" checked={failNext} onChange={(e) => setFailNext(e.target.checked)} />
-          <span className="toggle__track" aria-hidden="true" />
-          Simulate failure
-        </label>
-        <button type="button" className="compare__play" onClick={playAll} disabled={playing}>
-          {playing ? "Playing…" : "Play all"}
-        </button>
-      </div>
-
-      <div className="compare" ref={grid}>
-        {SURFACES.map((s) => (
-          <section key={s.value} className="compare__cell" aria-labelledby={`s-${s.value}`}>
-            <div className="compare__stage">
-              <HoldButton surface={s.value} juice={juice} confirmedLabel="Deleted" onConfirm={onConfirm}>
-                Hold to delete
-              </HoldButton>
-            </div>
-            <h2 id={`s-${s.value}`}>{s.name}</h2>
-            <p className="demo__muted">{s.note}</p>
-          </section>
-        ))}
-      </div>
-    </div>
-  );
-}

@@ -113,25 +113,30 @@ Set it on the button or on any parent. `--cj-liquid-accent` (default coral) tint
 
 For critical flows where people use a pointer and can't hold (some switch or head-pointer setups), also offer another way to confirm, such as typing the project name.
 
+### Look
+
+A frosted, matte shell with glowing juice inside. The empty button is pale frost with a dark label. As you hold, cocktail-red juice rises inside it, the label turns white where the juice covers it, and light from the juice spills onto the page below. The two label colours are two copies of the label, each clipped to its side of the liquid line with transforms only.
+
 ### Colour values
 
-Label contrast was measured on the rendered pixels behind the text, at every fill level, state and juice level.
+Label contrast was measured on the rendered pixels behind the text, in every state at every juice level.
 
 | Token | Value | Use | Contrast |
 |---|---|---|---|
+| `--cj-liquid` | `#E7000B` | the juice (cocktail red) | white label 4.75:1 |
 | `--cj-cream` | `#FFF8EC` | page background | |
-| `--cj-ink` | `#9F2433` | text | 7.17:1 on cream |
+| `--cj-ink` | `#9F2433` | page text, focus ring | 7.17:1 on cream |
 | `--cj-ink-soft` | 85% ink in cream ≈ `#AD444F` | secondary text | 5.4:1 on cream (78% failed at 4.4) |
-| `--cj-raspberry` | `#DB285C` | button, liquid | white label 4.70:1 |
-| `--cj-coral` | `#FF7043` | glow, wave rim tint | not used for text (2.6:1 on cream) |
+| `--cj-coral` | `#FF7043` | glow inside the juice, wave rim | not used for text |
 | `--cj-grape` | `#793BE8` | "Extra" accents | white 5.83:1 |
-| `--cj-green` | `#8FCB65` | not used by the button since confirm keeps the liquid colour | |
-| `--cj-error` | 70% ink in raspberry ≈ `#B1253F` | failed liquid | white 6.55:1 |
+| `--cj-error` | 72% ink in black ≈ `#721A25` | failed liquid: goes dark and flat | white 12:1 |
+| `--cj-raspberry`, `--cj-green` | `#DB285C`, `#8FCB65` | kept as brand tokens, not used by the button | |
 
-Worst measured label contrast, at any fill level and juice level: 4.5:1 or better. Notes:
+Derived inside the button from `--cj-liquid`: the frost tint (9% liquid in white), the dark label on the frost (56% liquid in black, about 9:1), and the white label inside the juice.
 
-- The brief asked for a translucent raspberry surface. Real transparency over cream drops white text below AA, so the surface is opaque. The jelly look comes from the specular highlight, the inner shadow and the lighter rim.
-- The wave's rim is coral-tinted but kept as dark as the surface, so white text stays at AA where the rim passes behind it.
+- Resting, working and confirmed states: 4.87:1 or better at every level.
+- While the juice line passes through the letters, for a few hundred milliseconds, thin slivers of the text sit on the wrong side of the wave and drop to about 2.3:1. The label switches colour along a flat line, while the wave moves above and below it. This is the trade-off of the frosted look.
+- Cream text on `#E7000B` measured 4.48:1, so the label inside the juice is pure white.
 - Droplets rise only at the sides, away from the label.
 
 ### Performance

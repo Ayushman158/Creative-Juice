@@ -9,8 +9,9 @@
   --cj-green: #8fcb65;
 
   /* One variable recolours the button and its liquid. Set it on the
-     button or any parent to use your own brand colour. */
-  --cj-liquid: var(--cj-raspberry);
+     button or any parent to use your own brand colour.
+     Cocktail red, chosen 10 Dec 2026: white text 4.75:1 on it. */
+  --cj-liquid: #e7000b;
 
   /* Derived tints */
   --cj-peach: color-mix(in srgb, var(--cj-coral) 22%, var(--cj-cream));
@@ -22,8 +23,8 @@
 
   /* Text on the confirmed green: ink darkened (same hue) to pass AA. */
   --cj-on-green: color-mix(in srgb, var(--cj-ink) 60%, black);
-  /* Error red for the failed state, from ink and raspberry. */
-  --cj-error: color-mix(in srgb, var(--cj-ink) 70%, var(--cj-raspberry));
+  /* Failed state: the juice goes dark and flat, clearly not the live red. */
+  --cj-error: color-mix(in srgb, var(--cj-ink) 72%, black);
 
   --cj-font: "Geist Variable", system-ui, sans-serif;
   --cj-mono: "Geist Mono Variable", ui-monospace, monospace;
