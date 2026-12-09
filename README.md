@@ -129,7 +129,7 @@ Label contrast was measured on the rendered pixels behind the text, in every sta
 | `--cj-ink-soft` | 85% ink in cream ≈ `#AD444F` | secondary text | 5.4:1 on cream (78% failed at 4.4) |
 | `--cj-coral` | `#FF7043` | glow inside the juice, wave rim | not used for text |
 | `--cj-grape` | `#793BE8` | "Extra" accents | white 5.83:1 |
-| `--cj-error` | 72% ink in black ≈ `#721A25` | failed liquid: goes dark and flat | white 12:1 |
+| `--cj-error` | 72% ink in black ≈ `#721A25` | failed liquid: goes dark and flat | white 11:1 |
 | `--cj-raspberry`, `--cj-green` | `#DB285C`, `#8FCB65` | kept as brand tokens, not used by the button | |
 
 Derived inside the button from `--cj-liquid`: the frost tint (9% liquid in white), the dark label on the frost (56% liquid in black, about 9:1), and the white label inside the juice.
