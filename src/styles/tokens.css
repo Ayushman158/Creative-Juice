@@ -1,0 +1,30 @@
+/* Creative Juice colour tokens.
+   Tints are derived with color-mix, never added as tokens. */
+:root {
+  --cj-cream: #fff8ec;
+  --cj-ink: #9f2433;
+  --cj-raspberry: #db285c;
+  --cj-coral: #ff7043;
+  --cj-grape: #793be8;
+  --cj-green: #8fcb65;
+
+  /* One variable recolours the button and its liquid. Set it on the
+     button or any parent to use your own brand colour. */
+  --cj-liquid: var(--cj-raspberry);
+
+  /* Derived tints */
+  --cj-peach: color-mix(in srgb, var(--cj-coral) 22%, var(--cj-cream));
+  --cj-candy: color-mix(in srgb, var(--cj-raspberry) 14%, var(--cj-cream));
+  --cj-apricot: color-mix(in srgb, var(--cj-coral) 40%, var(--cj-cream));
+  /* Secondary text. 85% ink keeps AA on cream (5.4:1). */
+  --cj-ink-soft: color-mix(in srgb, var(--cj-ink) 85%, var(--cj-cream));
+  --cj-line: color-mix(in srgb, var(--cj-ink) 16%, var(--cj-cream));
+
+  /* Text on the confirmed green: ink darkened (same hue) to pass AA. */
+  --cj-on-green: color-mix(in srgb, var(--cj-ink) 60%, black);
+  /* Error red for the failed state, from ink and raspberry. */
+  --cj-error: color-mix(in srgb, var(--cj-ink) 70%, var(--cj-raspberry));
+
+  --cj-font: "Geist Variable", system-ui, sans-serif;
+  --cj-mono: "Geist Mono Variable", ui-monospace, monospace;
+}
