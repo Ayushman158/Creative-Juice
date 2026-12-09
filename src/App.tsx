@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MotionConfig } from "motion/react";
+import { MotionConfig, animate } from "motion/react";
 import { HoldButton } from "./components/hold-button";
 import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
@@ -197,33 +197,69 @@ function Demo() {
   );
 }
 
-/** ?loop: the button alone, playing hold, confirm, reset, then an early release. */
+/**
+ * ?loop: the button alone, playing one seamless cycle on repeat, for screen recording.
+ * &juice=0|1|2 picks the level, &dark puts it on a dark background,
+ * &cursor shows a pointer so viewers can see the press.
+ * Each cycle start sets <body data-cycle="n">, so a recorder can cut exactly one loop.
+ */
 function LoopMode() {
   const wrap = useRef<HTMLDivElement>(null);
-  const param = Number(new URLSearchParams(window.location.search).get("juice"));
+  const cursor = useRef<HTMLSpanElement>(null);
+  const params = new URLSearchParams(window.location.search);
+  const param = Number(params.get("juice"));
   const juice: Juice = param === 0 || param === 2 ? param : 1;
+  const dark = params.has("dark");
+  const showCursor = params.has("cursor");
 
   useEffect(() => {
     let alive = true;
-    const press = (type: "pointerdown" | "pointerup") => {
-      const b = wrap.current?.querySelector("button");
-      b?.dispatchEvent(
+    const button = () => wrap.current?.querySelector("button");
+    const press = (type: "pointerdown" | "pointerup") =>
+      button()?.dispatchEvent(
         new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true }),
       );
-    };
+    // Cursor positions, relative to the button's centre.
+    const REST = { x: 150, y: 96 };
+    const ON = { x: 34, y: 6 };
+    const move = (to: { x: number; y: number }, duration: number) =>
+      cursor.current
+        ? animate(cursor.current, { x: to.x, y: to.y }, { duration, ease: [0.45, 0, 0.2, 1] })
+        : Promise.resolve();
+    const squeeze = (down: boolean) =>
+      cursor.current && animate(cursor.current, { scale: down ? 0.86 : 1 }, { duration: 0.09, ease: "easeOut" });
+    if (cursor.current) animate(cursor.current, { x: REST.x, y: REST.y, scale: 1 }, { duration: 0 });
+
     (async () => {
-      await sleep(900);
+      let n = 0;
+      await sleep(600);
       while (alive) {
-        press("pointerdown");
-        await sleep(1400);
-        press("pointerup");
-        await sleep(700 + 1600 + 700); // working, confirmed, drain back
-        if (!alive) break;
+        document.body.dataset.cycle = String(++n);
         await sleep(700);
+        await move(ON, 0.55);
+        // 1. Hold all the way: working, then Deleted, then it resets.
+        squeeze(true);
         press("pointerdown");
-        await sleep(650);
+        await sleep(1350);
         press("pointerup");
-        await sleep(1500);
+        squeeze(false);
+        await sleep(700 + 1600 + 650);
+        // 2. Let go early: it snaps back.
+        squeeze(true);
+        press("pointerdown");
+        await sleep(620);
+        press("pointerup");
+        squeeze(false);
+        await sleep(800);
+        // 3. A quick tap: the hint.
+        squeeze(true);
+        press("pointerdown");
+        await sleep(70);
+        press("pointerup");
+        squeeze(false);
+        await sleep(1450);
+        await move(REST, 0.55);
+        await sleep(400);
       }
     })();
     return () => {
@@ -232,11 +268,19 @@ function LoopMode() {
   }, []);
 
   return (
-    <div className="loop" ref={wrap}>
-      <HoldButton juice={juice} confirmedLabel="Deleted" resetAfter={1600} onConfirm={() => sleep(700)}>
-        Hold to delete
-      </HoldButton>
+    <div className={dark ? "loop loop--dark" : "loop"} ref={wrap}>
+      <div className="loop__stage">
+        <HoldButton juice={juice} confirmedLabel="Deleted" resetAfter={1600} onConfirm={() => sleep(700)}>
+          Hold to delete
+        </HoldButton>
+        {showCursor && (
+          <span className="loop__cursor" ref={cursor} aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="24" height="24">
+              <path d="M5 3.2v15.6l4.3-4.1 2.7 6.2 2.6-1.1-2.7-6.1H18L5 3.2Z" />
+            </svg>
+          </span>
+        )}
+      </div>
     </div>
   );
 }
-
