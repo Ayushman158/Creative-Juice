@@ -6,6 +6,8 @@ Creative Juice is an open-source set of React components for product UI states: 
 
 This first release has one component: **Hold to Confirm**.
 
+Source: [github.com/Ayushman158/creative-juice](https://github.com/Ayushman158/creative-juice)
+
 > "Creative Juice" is a working name. A trademark check is still open.
 
 ## Hold to Confirm

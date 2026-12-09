@@ -4,8 +4,7 @@ import { HoldButton } from "./components/hold-button";
 import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
 
-/** Set once the public repo exists. Links are hidden while empty. */
-const REPO_URL = "";
+const REPO_URL = "https://github.com/Ayushman158/creative-juice";
 
 const LEVELS: { value: Juice; label: string }[] = [
   { value: 0, label: "Subtle" },
