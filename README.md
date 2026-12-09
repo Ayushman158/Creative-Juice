@@ -76,6 +76,10 @@ idle → armed → working …          keyboard two-press
 
 `working` is skipped when `onConfirm` returns nothing.
 
+### Feel
+
+Pressing is slow and steady, so the choice is deliberate. Letting go snaps back: a full button drains in about 0.2 s (`RELEASE_MS` in `useHold.ts`), a shallow one faster. The same asymmetry as Emil Kowalski's hold-to-delete.
+
 ### Juice levels
 
 One prop sets the whole feel. All values live in `juice.ts`.
@@ -84,7 +88,7 @@ One prop sets the whole feel. All values live in `juice.ts`.
 |---|---|---|---|
 | Fill | flat, linear | gently waving surface | larger wave |
 | Press | no scale | scales to 0.97, spring | squash and stretch, volume preserved |
-| Release early | linear drain | spring drain | spring drain with overshoot |
+| Release early | quick drain | quick spring drain | quick spring drain with a slosh |
 | Confirm | label + check | label + check slides in, soft pulse | label + check, wobble, droplets |
 | Surface | flat | highlight + inner shadow | highlight, inner shadow, grain, glow |
 | Tap hint | text | text | text + shake |

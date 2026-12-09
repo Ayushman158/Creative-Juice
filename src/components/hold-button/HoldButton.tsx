@@ -90,7 +90,7 @@ export function HoldButton({
         ? undefined
         : (_from, d): Transition => ({
             type: "spring",
-            visualDuration: d * 1.15,
+            visualDuration: d,
             bounce: cfg.drainBounce ?? 0,
           }),
   });

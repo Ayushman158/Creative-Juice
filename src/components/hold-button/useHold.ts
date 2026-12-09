@@ -39,6 +39,8 @@ export const ARM_LEVEL = 0.34;
 export const ARM_TIMEOUT = 4000;
 export const FAIL_HOLD = 2400;
 export const HINT_TIME = 1400;
+/** Early-release drain from a full button, ms. */
+export const RELEASE_MS = 220;
 
 const isConfirmKey = (key: string) => key === " " || key === "Enter";
 
@@ -130,12 +132,19 @@ export function useHold(options: UseHoldOptions): UseHold {
       const from = progress.get();
       if (kind !== "fail") setState("draining");
       const { holdDuration, drainTransition } = opts.current;
-      // Drain is faster than fill: about 40% of holdDuration from full.
-      const durationS = Math.max(0.12, (holdDuration * 0.4 * from) / 1000);
+      // Pressing is slow so the choice is deliberate; letting go snaps back.
+      // From full the release takes RELEASE_MS (about 1/6 of a 1.2 s hold,
+      // never more than 40% of holdDuration); a shallow fill drains quicker.
+      const releaseS = Math.min(RELEASE_MS, holdDuration * 0.4) / 1000;
+      const durationS = Math.max(0.09, releaseS * (0.4 + 0.6 * from));
       const transition: Transition =
         kind === "cancel" && drainTransition
           ? drainTransition(from, durationS)
-          : { duration: kind === "fail" ? Math.max(0.5, durationS * 1.4) : durationS, ease: kind === "fail" ? [0.32, 0, 0.2, 1] : "linear" };
+          : kind === "fail"
+            ? { duration: Math.max(0.5, (holdDuration * 0.55 * from) / 1000), ease: [0.32, 0, 0.2, 1] }
+            : kind === "reset"
+              ? { duration: Math.max(0.2, (holdDuration * 0.4 * from) / 1000), ease: [0.32, 0, 0.2, 1] }
+              : { duration: durationS, ease: [0, 0, 0.2, 1] };
       anim.current = animate(progress, 0, {
         ...transition,
         onComplete: () => {

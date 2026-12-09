@@ -13,7 +13,7 @@ export interface JuiceLevel {
   pressSpring: Transition;
   /** Spring used when the button returns to rest. */
   releaseSpring: Transition;
-  /** Bounce of the early-release drain. null = linear drain. */
+  /** Bounce of the early-release drain. null = quick ease-out, no spring. */
   drainBounce: number | null;
   /** Confirm extras on top of the label + check swap. */
   confirm: "label" | "pulse" | "wobble";
