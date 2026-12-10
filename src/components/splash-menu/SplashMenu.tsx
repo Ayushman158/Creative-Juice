@@ -7,8 +7,8 @@ import {
   useMotionValue,
   useReducedMotionConfig,
   useSpring,
+  useMotionValueEvent,
   useTransform,
-  useVelocity,
 } from "motion/react";
 import type { MotionValue, Transition } from "motion/react";
 import { SPLASH_PRESETS } from "./presets";
@@ -55,6 +55,8 @@ export interface SplashMenuProps {
 
 const ITEM = 46; // item bubble, px
 const TRIGGER = 56;
+/** Goo shape padding per px of blur (measured: juice edge meets the rim). */
+const PAD_PER_BLUR = 0.42;
 
 function angles(n: number, direction: SplashMenuProps["direction"]) {
   if (direction === "around") return Array.from({ length: n }, (_, i) => -90 + (360 / n) * i);
@@ -74,11 +76,26 @@ interface Bubble extends SloshValues {
   while it moves it stretches along its path (long and thin, same volume),
   so it comes out deformed and rounds off as it settles.
 */
-function GooBlob({ b, radius, angle, juiciness }: { b: Bubble; radius: number; angle: number; juiciness: number }) {
-  const vx = useVelocity(b.x);
-  const vy = useVelocity(b.y);
+function GooBlob({ b, radius, angle, juiciness, pad }: { b: Bubble; radius: number; angle: number; juiciness: number; pad: number }) {
   const size = useTransform([b.x, b.y], ([x, y]: number[]) => 0.5 + 0.5 * Math.min(1, Math.hypot(x, y) / radius));
-  const stretch = useTransform([vx, vy], ([a, c]: number[]) => 1 + Math.min(Math.hypot(a, c) / 1000, 1) * (0.2 + 0.6 * juiciness));
+  // Stretch follows speed while moving. When the bubble stops, it relaxes to
+  // exactly round with a small jelly wobble (the spring), instead of keeping
+  // the last frame's stretch.
+  const raw = useMotionValue(1);
+  const stretch = useSpring(raw, { stiffness: 320, damping: 11 + (1 - juiciness) * 10 });
+  const still = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onMove = () => {
+    const v = Math.hypot(b.x.getVelocity(), b.y.getVelocity());
+    raw.set(1 + Math.min(v / 1000, 1) * (0.2 + 0.6 * juiciness));
+    if (still.current) clearTimeout(still.current);
+    still.current = setTimeout(() => raw.set(1), 40);
+  };
+  // Both axes: a bubble going straight up never changes x.
+  useMotionValueEvent(b.x, "change", onMove);
+  useMotionValueEvent(b.y, "change", onMove);
+  useEffect(() => () => {
+    if (still.current) clearTimeout(still.current);
+  }, []);
   const along = useTransform([size, stretch], ([s, k]: number[]) => s * k);
   const across = useTransform([size, stretch], ([s, k]: number[]) => s / k);
   return (
@@ -86,7 +103,7 @@ function GooBlob({ b, radius, angle, juiciness }: { b: Bubble; radius: number; a
       <span className="cj-splash__turn" style={{ transform: `rotate(${angle}deg)` }}>
         <motion.span
           className="cj-splash__blob"
-          style={{ scaleX: along, scaleY: across, width: ITEM, height: ITEM, margin: -ITEM / 2 }}
+          style={{ scaleX: along, scaleY: across, width: ITEM + pad, height: ITEM + pad, margin: -(ITEM + pad) / 2 }}
         />
       </span>
     </motion.span>
@@ -381,6 +398,10 @@ export function SplashMenu({
 
   // Gooeyness: a bigger blur makes longer strands; the threshold keeps edges crisp.
   const blur = 3 + t.gooeyness * 11;
+  const slope = 18 + blur;
+  // Blurring pulls a small circle's edge inward; pad the goo shapes by the
+  // same amount so at rest the juice meets the bubble's rim exactly.
+  const pad = goo ? blur * PAD_PER_BLUR : 0;
 
   return (
     <div
@@ -392,9 +413,12 @@ export function SplashMenu({
     >
       {goo && (
         <svg className="cj-splash__defs" aria-hidden="true" focusable="false">
-          <filter id={filterId} x="-50%" y="-50%" width="200%" height="200%">
+          {/* sRGB: blending in linear light greys the purple out at the edges. */}
+          <filter id={filterId} x="-50%" y="-50%" width="200%" height="200%" colorInterpolationFilters="sRGB">
             <feGaussianBlur in="SourceGraphic" stdDeviation={blur} result="blur" />
-            <feColorMatrix in="blur" values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${18 + blur} -${7 + blur * 0.35}`} result="goo" />
+            {/* Sharp alpha step centred on 0.5, where a blurred circle's real edge is,
+                so the goo is exactly the size of the bubble at rest. */}
+            <feColorMatrix in="blur" values={`1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 ${slope} -${(slope - 1) / 2}`} result="goo" />
             <feComposite in="SourceGraphic" in2="goo" operator="atop" />
           </filter>
         </svg>
@@ -404,13 +428,13 @@ export function SplashMenu({
       <div className="cj-splash__goo" style={goo ? { filter: `url(#${filterId})` } : undefined} aria-hidden="true">
         <motion.span
           className="cj-splash__blob cj-splash__blob--trigger"
-          style={{ width: TRIGGER, height: TRIGGER, margin: -TRIGGER / 2, scaleX: tsx, scaleY: tsy }}
+          style={{ width: TRIGGER + pad, height: TRIGGER + pad, margin: -(TRIGGER + pad) / 2, scaleX: tsx, scaleY: tsy }}
         />
         {goo && items.map((it, i) => (
           <Neck key={`n-${it.id}`} b={bubbles[i]} radius={radius} angle={dirs[i]} gooeyness={t.gooeyness} />
         ))}
         {items.map((it, i) => (
-          <GooBlob key={it.id} b={bubbles[i]} radius={radius} angle={dirs[i]} juiciness={goo ? t.juiciness : 0} />
+          <GooBlob key={it.id} b={bubbles[i]} radius={radius} angle={dirs[i]} juiciness={goo ? t.juiciness : 0} pad={pad} />
         ))}
         {goo && t.juiciness > 0.15 && items.map((it, i) => <Trail key={`t-${it.id}`} b={bubbles[i]} juiciness={t.juiciness} />)}
       </div>
@@ -459,6 +483,7 @@ export function SplashMenu({
         onPointerUp={() => press(false)}
         onPointerLeave={() => press(false)}
       >
+        <span className="cj-splash__shade" aria-hidden="true" />
         <Slosh v={{ tilt: triggerTilt, bob: triggerBob }} />
         <span className="cj-splash__gloss" aria-hidden="true" />
         <span className="cj-splash__plus" aria-hidden="true">
@@ -508,6 +533,7 @@ function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoo
         onPointerDown={onPress}
       >
         <motion.span className="cj-splash__fade" style={{ opacity: iconOpacity }} aria-hidden="true">
+          <span className="cj-splash__shade" />
           <Slosh v={b} />
         </motion.span>
         <motion.span className="cj-splash__gloss" style={{ opacity: iconOpacity }} aria-hidden="true" />
