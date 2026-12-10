@@ -78,7 +78,7 @@ function GooBlob({ b, radius, angle, juiciness }: { b: Bubble; radius: number; a
   const vx = useVelocity(b.x);
   const vy = useVelocity(b.y);
   const size = useTransform([b.x, b.y], ([x, y]: number[]) => 0.5 + 0.5 * Math.min(1, Math.hypot(x, y) / radius));
-  const stretch = useTransform([vx, vy], ([a, c]: number[]) => 1 + Math.min(Math.hypot(a, c) / 900, 1) * (0.25 + 0.65 * juiciness));
+  const stretch = useTransform([vx, vy], ([a, c]: number[]) => 1 + Math.min(Math.hypot(a, c) / 1000, 1) * (0.2 + 0.6 * juiciness));
   const along = useTransform([size, stretch], ([s, k]: number[]) => s * k);
   const across = useTransform([size, stretch], ([s, k]: number[]) => s / k);
   return (
@@ -101,8 +101,8 @@ function GooBlob({ b, radius, angle, juiciness }: { b: Bubble; radius: number; a
 const NECK_LEN = 100;
 const NECK_H = 20;
 function Neck({ b, radius, angle, gooeyness }: { b: Bubble; radius: number; angle: number; gooeyness: number }) {
-  const breakAt = 0.45 + 0.45 * gooeyness; // fraction of the radius where it snaps
-  const thick = ITEM * (0.38 + 0.3 * gooeyness);
+  const breakAt = 0.42 + 0.42 * gooeyness; // fraction of the radius where it snaps
+  const thick = ITEM * (0.36 + 0.3 * gooeyness);
   const len = useTransform([b.x, b.y], ([x, y]: number[]) => Math.hypot(x, y) / NECK_LEN);
   const width = useTransform([b.x, b.y], ([x, y]: number[]) => {
     const f = Math.hypot(x, y) / radius / breakAt;
@@ -172,6 +172,8 @@ export function SplashMenu({
 
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<number | null>(null);
+  // Hover only shows a label; it never moves keyboard focus.
+  const [hovered, setHovered] = useState<number | null>(null);
   const [splashes, setSplashes] = useState<Splash[]>([]);
   const splashKey = useRef(0);
   const root = useRef<HTMLDivElement>(null);
@@ -220,8 +222,8 @@ export function SplashMenu({
           key: ++splashKey.current,
           dx: Math.cos(a) * d,
           dy: Math.sin(a) * d,
-          size: 4 + Math.random() * 5 * (0.5 + t.juiciness),
-          duration: (0.55 + Math.random() * 0.3) / Math.sqrt(t.speed),
+          size: 3.5 + Math.random() * 4.5 * (0.5 + t.juiciness),
+          duration: (0.5 + Math.random() * 0.25) / Math.sqrt(t.speed),
         };
       });
       setSplashes((list) => [...list, ...fresh]);
@@ -240,7 +242,7 @@ export function SplashMenu({
     }
     const run = ++runId.current;
     const plain = level === 0 || (t.juiciness === 0 && t.gooeyness === 0);
-    const stagger = (0.012 + t.juiciness * 0.02) / t.speed;
+    const stagger = (0.016 + t.juiciness * 0.016) / t.speed;
     const both = (b: Bubble, to: { x: number; y: number }, f: number, tr: Transition) =>
       Promise.all([animate(b.x, to.x * f, tr), animate(b.y, to.y * f, tr)]);
     items.forEach(async (_, i) => {
@@ -255,20 +257,20 @@ export function SplashMenu({
       const stuck = 0.25 + 0.25 * t.gooeyness;
       if (open) {
         // 1. Extrude: pulled out slowly while still attached…
-        await both(b, target, stuck, { duration: (0.16 + 0.12 * t.gooeyness) / t.speed, ease: [0.55, 0, 0.85, 0.4], delay });
+        await both(b, target, stuck, { duration: (0.12 + 0.1 * t.gooeyness) / t.speed, ease: [0.6, 0, 0.9, 0.5], delay });
         if (run !== runId.current) return;
         // The first one to break free throws the splash.
         if (i === 0) splash(t.splashes, radius * 1.45);
         // The juice inside each bubble sloshes as it snaps free.
         kickSlosh(b, sloshing, 0.8, target.x < -1 ? -1 : 1);
         // 2. …then it breaks free and springs into place.
-        await both(b, target, 1, { type: "spring", visualDuration: 0.36 / t.speed, bounce: 0.08 + t.juiciness * 0.42 });
+        await both(b, target, 1, { type: "spring", visualDuration: 0.34 / t.speed, bounce: 0.1 + t.juiciness * 0.36 });
       } else {
         // 1. Springs back until the neck catches it…
-        await both(b, target, stuck, { type: "spring", visualDuration: 0.24 / t.speed, bounce: 0.04, delay });
+        await both(b, target, stuck, { type: "spring", visualDuration: 0.22 / t.speed, bounce: 0.04, delay });
         if (run !== runId.current) return;
         // 2. …then it is drawn in and swallowed.
-        await both(b, target, 0, { duration: (0.12 + 0.08 * t.gooeyness) / t.speed, ease: [0.4, 0, 1, 1] });
+        await both(b, target, 0, { duration: (0.1 + 0.07 * t.gooeyness) / t.speed, ease: [0.4, 0, 1, 1] });
         // The last one swallowed spatters a little.
         if (i === 0 && run === runId.current) splash(t.splashes / 2, radius * 0.75);
       }
@@ -289,6 +291,7 @@ export function SplashMenu({
   const close = useCallback((returnFocus: boolean) => {
     setOpen(false);
     setActive(null);
+    setHovered(null);
     if (returnFocus) triggerRef.current?.focus();
   }, []);
 
@@ -358,6 +361,16 @@ export function SplashMenu({
       close(true);
     } else if (e.key === "Tab") {
       close(false);
+    } else if (e.key.length === 1 && /\S/.test(e.key)) {
+      // Type-ahead: jump to the next item starting with that letter.
+      const ch = e.key.toLowerCase();
+      for (let k = 1; k <= n; k++) {
+        const j = (i + k) % n;
+        if (items[j].label.toLowerCase().startsWith(ch)) {
+          setActive(j);
+          break;
+        }
+      }
     }
   };
 
@@ -417,14 +430,15 @@ export function SplashMenu({
             item={it}
             b={bubbles[i]}
             radius={radius}
-            active={open && active === i}
+            active={open && (hovered === null ? active === i : hovered === i)}
             focusable={open && (active ?? 0) === i}
             disabled={!open}
             setRef={(el) => {
               itemRefs.current[i] = el;
             }}
             onChoose={() => choose(it.id)}
-            onHover={() => open && setActive(i)}
+            onHover={(on) => open && setHovered(on ? i : null)}
+            onFocusItem={() => setActive(i)}
             onPress={() => kickSlosh(bubbles[i], sloshing, 0.7, 1)}
           />
         ))}
@@ -466,12 +480,13 @@ interface MenuItemProps {
   disabled: boolean;
   setRef: (el: HTMLButtonElement | null) => void;
   onChoose: () => void;
-  onHover: () => void;
+  onHover: (on: boolean) => void;
+  onFocusItem: () => void;
   onPress: () => void;
 }
 
 /** The crisp button for a bubble: grows and shows its icon as it moves out. */
-function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoose, onHover, onPress }: MenuItemProps) {
+function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoose, onHover, onFocusItem, onPress }: MenuItemProps) {
   const dist = useTransform([b.x, b.y], ([x, y]: number[]) => Math.min(1, Math.hypot(x, y) / radius));
   const scale = useTransform(dist, (d) => 0.5 + 0.5 * d);
   const iconOpacity = useTransform(dist, [0.35, 0.8], [0, 1]);
@@ -487,8 +502,9 @@ function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoo
         aria-label={item.label}
         disabled={disabled}
         onClick={onChoose}
-        onPointerEnter={onHover}
-        onFocus={onHover}
+        onPointerEnter={() => onHover(true)}
+        onPointerLeave={() => onHover(false)}
+        onFocus={onFocusItem}
         onPointerDown={onPress}
       >
         <motion.span className="cj-splash__fade" style={{ opacity: iconOpacity }} aria-hidden="true">

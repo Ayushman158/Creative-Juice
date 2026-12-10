@@ -307,7 +307,7 @@ import { SplashMenu } from "./components/splash-menu";
 
 Bubbles come out attached: each one extrudes from the "+" on a neck of juice, stretched along its path, then pinches off, springs into place and rounds up. Closing runs in reverse: it springs back until the neck catches it, then gets drawn in and swallowed. The juice inside each bubble moves when it's pressed or snaps free (light and depth swirl through it, then settle). Gooeyness sets how thick the neck is and how long it holds on; juiciness sets the stretch, bounce and slosh.
 
-Presets (`SPLASH_PRESETS` in `presets.ts`): Subtle `{ speed 1.6, gooeyness 0, juiciness 0, splashes 0 }`, Juicy `{ 1, 0.55, 0.45, 6 }`, Extra `{ 0.9, 0.75, 0.85, 11 }`. Droplets splash out around the burst when it opens, and a smaller spatter when it merges back.
+Presets (`SPLASH_PRESETS` in `presets.ts`): Subtle `{ speed 1.6, gooeyness 0, juiciness 0, splashes 0 }`, Juicy `{ 1.05, 0.6, 0.5, 7 }`, Extra `{ 0.92, 0.8, 0.85, 10 }`. Droplets splash out around the burst when it opens, and a smaller spatter when it merges back.
 
 ### Tuning it live
 
@@ -319,11 +319,11 @@ Two layers share the same Motion values: a goo layer of plain juice circles unde
 
 ### Accessibility
 
-A menu button: `aria-haspopup="menu"`, `aria-expanded`, and a `role="menu"` of `menuitem` buttons. Enter, Space or the arrow keys open it and focus an item; arrow keys, Home and End move; Escape closes and returns focus to the "+"; Tab or a click outside closes. When closed the menu is `inert`. Reduced motion gets level 0 with no filter. Recolour with `--cj-menu-liquid` (default grape).
+A menu button: `aria-haspopup="menu"`, `aria-expanded`, and a `role="menu"` of `menuitem` buttons. Enter, Space or the arrow keys open it and focus an item; arrow keys, Home and End move; typing a letter jumps to the next item that starts with it; Escape closes and returns focus to the "+"; Tab or a click outside closes. When closed the menu is `inert`. Reduced motion gets level 0: no goo, no splashes, no swirl, just a quick scale. In forced colours the bubbles use system colours and the decoration (splashes, necks, swirl) is hidden. Bubbles are 46 px and the "+" 56 px, above the 44 px minimum target; white icons on grape are 5.8:1. Recolour with `--cj-menu-liquid` (default grape).
 
 ## Demo
 
-`npm run dev`, then open the page. Add `?loop` for a controls-free loop for screen recording, and `&juice=0`, `1` or `2` to pick the level.
+`npm run dev`, then open the page. Add `?loop` for a controls-free loop of the hold button for screen recording (`&juice=0|1|2`, `&dark`, `&cursor`), or `?loop=splash` for the Splash menu (`&white` for a white background, `&juice=0|1|2`, default Extra).
 
 ## Next version
 

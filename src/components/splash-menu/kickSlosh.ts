@@ -11,7 +11,7 @@ export function kickSlosh(v: SloshValues, juiciness: number, strength = 1, dir =
   if (juiciness <= 0) return;
   const push = strength * (0.5 + juiciness);
   // Low damping = it keeps sloshing a while; more juice, longer slosh.
-  const damping = 4 + (1 - juiciness) * 8;
+  const damping = 4.5 + (1 - juiciness) * 8;
   animate(v.tilt, 0, { type: "spring", stiffness: 130, damping, velocity: dir * push * 420 });
   animate(v.bob, 0, { type: "spring", stiffness: 170, damping: damping + 2, velocity: push * 90 });
 }

@@ -300,6 +300,10 @@
   place-items: center;
 }
 
+.loop--white {
+  background: #fff;
+}
+
 .loop--dark {
   background: color-mix(in srgb, var(--cj-ink) 16%, #0a0405);
 }

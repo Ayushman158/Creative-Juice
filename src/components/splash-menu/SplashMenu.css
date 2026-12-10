@@ -241,6 +241,12 @@
   .cj-splash__goo {
     filter: none !important;
   }
+  /* Decoration only: splashes, necks and the swirl inside. */
+  .cj-splash__splashes,
+  .cj-splash__neck,
+  .cj-splash__inside {
+    display: none;
+  }
   .cj-splash__blob {
     forced-color-adjust: none;
     background: ButtonText;

@@ -80,6 +80,7 @@ const FILES = [
 
 export default function App() {
   const params = new URLSearchParams(window.location.search);
+  if (params.get("loop") === "splash") return <SplashLoop />;
   if (params.has("loop")) return <LoopMode />;
   return <Demo />;
 }
@@ -450,6 +451,94 @@ function LoopMode() {
             </svg>
           </span>
         )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * ?loop=splash: the Splash menu alone, for recording. A cursor opens it,
+ * glides across the bubbles (their labels show), picks one and closes it,
+ * in a seamless loop. &white for a white background, &juice=0|1|2 (default 2).
+ */
+function SplashLoop() {
+  const wrap = useRef<HTMLDivElement>(null);
+  const cursor = useRef<HTMLSpanElement>(null);
+  const params = new URLSearchParams(window.location.search);
+  const param = params.get("juice");
+  const juice: Juice = param === "0" ? 0 : param === "1" ? 1 : 2;
+  const white = params.has("white");
+
+  useEffect(() => {
+    let alive = true;
+    const q = <T extends Element>(sel: string, i = 0) => wrap.current?.querySelectorAll<T>(sel)[i];
+    const fire = (el: Element | undefined, type: string) => {
+      if (!el) return;
+      if (type === "click") el.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+      else el.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, pointerId: 1, pointerType: "mouse", isPrimary: true }));
+    };
+    // Cursor spots, relative to the "+" (the bubbles fan above it at radius 80).
+    const REST = { x: 120, y: 64 };
+    const ON = (x: number, y: number) => ({ x: x + 6, y: y + 6 });
+    const spots = [ON(-61, -51), ON(0, -80), ON(61, -51)];
+    const move = (to: { x: number; y: number }, duration: number) =>
+      cursor.current ? animate(cursor.current, { x: to.x, y: to.y }, { duration, ease: [0.45, 0, 0.2, 1] }) : Promise.resolve();
+    const squeeze = (down: boolean) =>
+      cursor.current && animate(cursor.current, { scale: down ? 0.86 : 1 }, { duration: 0.09, ease: "easeOut" });
+    if (cursor.current) animate(cursor.current, { x: REST.x, y: REST.y, scale: 1 }, { duration: 0 });
+
+    (async () => {
+      let n = 0;
+      await sleep(600);
+      while (alive) {
+        document.body.dataset.cycle = String(++n);
+        await sleep(500);
+        await move(ON(0, 0), 0.55);
+        // Open.
+        const trigger = q<HTMLButtonElement>(".cj-splash__trigger");
+        squeeze(true);
+        fire(trigger, "pointerdown");
+        await sleep(120);
+        fire(trigger, "pointerup");
+        squeeze(false);
+        fire(trigger, "click");
+        await sleep(950);
+        // Glide across the bubbles; each shows its label.
+        for (const [k, wait] of [[0, 520], [1, 460], [2, 460]] as const) {
+          await move(spots[k], 0.38);
+          fire(q(".cj-splash__item", k), "pointerover");
+          await sleep(wait);
+        }
+        await move(spots[1], 0.32);
+        fire(q(".cj-splash__item", 1), "pointerover");
+        await sleep(320);
+        // Pick "Photo": the juice inside sloshes, then the menu merges back.
+        const item = q<HTMLButtonElement>(".cj-splash__item", 1);
+        squeeze(true);
+        fire(item, "pointerdown");
+        await sleep(140);
+        squeeze(false);
+        fire(item, "click");
+        (document.activeElement as HTMLElement | null)?.blur();
+        await sleep(1200);
+        await move(REST, 0.55);
+        await sleep(450);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  return (
+    <div className={white ? "loop loop--white" : "loop"} ref={wrap}>
+      <div className="loop__stage">
+        <SplashMenu juice={juice} label="Create" items={SPLASH_ITEMS} onSelect={() => {}} />
+        <span className="loop__cursor" ref={cursor} aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="24" height="24">
+            <path d="M5 3.2v15.6l4.3-4.1 2.7 6.2 2.6-1.1-2.7-6.1H18L5 3.2Z" />
+          </svg>
+        </span>
       </div>
     </div>
   );
