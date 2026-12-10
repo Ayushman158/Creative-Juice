@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   animate,
@@ -6,22 +6,21 @@ import {
   useMotionValue,
   useMotionValueEvent,
   useReducedMotionConfig,
-  useSpring,
   useTransform,
   useVelocity,
 } from "motion/react";
+import { Surface, surfacePath } from "./surface";
+import type { SurfaceTuning } from "./surface";
 import "./LiquidMeter.css";
 
 /*
   Liquid meter: the hold button's fill, turned on its side.
 
-  - The juice runs left to right at a steady pace (like holding the hold
-    button), never overshooting or swinging back.
-  - Being horizontal, its free surface is the top edge: the hold button's
-    two phase-offset waves run along it with a light crest, traveling
-    forward. They swell while juice is flowing and calm to a gentle roll.
-  - While it fills, a glint rides the crest toward the front and bubbles
-    rise and pop at the surface, so the wait has something to watch.
+  - The juice runs left to right at a steady pace, never overshooting.
+  - Being horizontal, its free surface is the top edge, and it behaves like
+    liquid: pouring pushes a surge up at the front, ripples run back along
+    the surface, droplets leap off and splash back in. When the pour stops,
+    it sloshes once and settles; at rest it is completely still.
   - The number counts up with the juice, and the check appears when the
     juice actually arrives.
 */
@@ -43,11 +42,10 @@ export interface LiquidMeterProps {
   style?: CSSProperties;
 }
 
-/** Same wave settings as the hold button, scaled to the slimmer tube. */
-const LEVEL = {
-  0: { amp: 0, period: 0, bubbles: 0, rest: 0 },
-  1: { amp: 2, period: 2.8, bubbles: 3, rest: 0.45 },
-  2: { amp: 3, period: 1.9, bubbles: 5, rest: 0.55 },
+const TUNING: Record<Juice, SurfaceTuning & { bubbles: number; slosh: number }> = {
+  0: { surge: 0, chop: 0, dropRate: 0, bubbles: 0, slosh: 0 },
+  1: { surge: 0.06, chop: 0.9, dropRate: 4, bubbles: 3, slosh: 1.8 },
+  2: { surge: 0.1, chop: 2, dropRate: 12, bubbles: 5, slosh: 3 },
 };
 
 /** Fill speed while rising, in tubes per second: steady, like holding, and
@@ -57,22 +55,13 @@ const FLOW_SPEED = 0.22;
 const MAX_FLOW_S = 1.2;
 /** Draining back (a reset) is quick, like letting go of the hold button. */
 const DRAIN_S = 0.3;
-
-/** Surface band height, px (matches the CSS). */
-const BAND = 10;
-const VIEW_W = 400;
-
-/** Two waves per tube width over a 200%-wide band, so sliding 50% loops. */
-function surfacePath(amp: number, phase: number) {
-  const mid = BAND / 2;
-  let d = "";
-  for (let i = 0; i <= 96; i++) {
-    const x = (i / 96) * VIEW_W;
-    const y = mid + amp * Math.sin((x / VIEW_W) * 4 * Math.PI * 2 + phase);
-    d += `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(2)}`;
-  }
-  return d;
-}
+/** Rounded front of the juice, px (the tank is the tube plus this). */
+const FRONT = 14;
+/** Air above the juice at rest, px (matches --_air in the CSS). */
+const AIR = 9;
+/** Distance between surface columns, px. */
+const COLUMN = 9;
+const DROP_POOL = 10;
 
 const percent = (value: number, max: number) => `${Math.round((value / max) * 100)}%`;
 
@@ -88,7 +77,7 @@ export function LiquidMeter({
 }: LiquidMeterProps) {
   const reduced = useReducedMotionConfig() ?? false;
   const level: Juice = reduced ? 0 : juice;
-  const cfg = LEVEL[level];
+  const tuning = TUNING[level];
 
   const clamped = Math.min(Math.max(value, 0), max);
   const fraction = max > 0 ? clamped / max : 0;
@@ -96,18 +85,120 @@ export function LiquidMeter({
   const progress = useMotionValue(fraction);
   const speed = useVelocity(progress);
   const x = useTransform(progress, (p) => `${-(1 - p) * 100}%`);
-  // Waves swell while juice flows, then calm to a gentle roll.
-  const flowing = useTransform(speed, (v) => Math.min(Math.abs(v) * 5, 1));
-  const swell = useSpring(flowing, { stiffness: 40, damping: 14 });
-  const waveScale = useTransform(swell, (s) => cfg.rest + (1 - cfg.rest) * Math.min(Math.max(s, 0), 1));
 
-  // The juice has arrived at the end (drives the check and the announcement).
   const [arrived, setArrived] = useState(fraction >= 1);
+  const [size, setSize] = useState({ w: 0, h: 0 });
   const root = useRef<HTMLDivElement>(null);
+  const tubeRef = useRef<HTMLDivElement>(null);
+  const shapeRef = useRef<SVGPathElement>(null);
+  const crestRef = useRef<SVGPathElement>(null);
+  const dropRefs = useRef<(SVGCircleElement | null)[]>([]);
   const numberRef = useRef<HTMLSpanElement>(null);
   const liveRef = useRef<HTMLSpanElement>(null);
   const shown = useRef(fraction);
   const labelId = useId();
+  const gradientId = `${labelId}-juice`;
+
+  const sim = useRef<Surface | null>(null);
+  const frame = useRef(0);
+  // The loop calls the latest tick through this ref.
+  const tickRef = useRef<(t: number) => void>(() => {});
+  const loop = useRef((t: number) => tickRef.current(t));
+  const last = useRef(0);
+  const prevFlow = useRef(0);
+
+  // Measure the tube; the surface is laid out in real pixels.
+  useLayoutEffect(() => {
+    const el = tubeRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight }));
+    ro.observe(el);
+    setSize({ w: el.clientWidth, h: el.clientHeight });
+    return () => ro.disconnect();
+  }, []);
+
+  const rest = level > 0 ? AIR : 0;
+  const tankW = size.w + FRONT;
+  const surfaceEnd = Math.max(size.w + 2, 1); // where the rounded front begins
+
+  /** Draws the juice from the current simulation state. */
+  const draw = useCallback(() => {
+    const s = sim.current;
+    const shape = shapeRef.current;
+    if (!s || !shape || size.w === 0) return;
+    const H = size.h;
+    const surface = surfacePath(s, rest);
+    const yEnd = rest + s.h[s.n - 1];
+    const frontTip = surfaceEnd + FRONT - 1;
+    const front =
+      level > 0
+        ? ` C${frontTip} ${(yEnd + 1).toFixed(2)} ${frontTip} ${H - 2} ${surfaceEnd} ${H}`
+        : ` L${surfaceEnd} ${H}`;
+    shape.setAttribute("d", `${surface}${front} L0 ${H} Z`);
+    crestRef.current?.setAttribute("d", surface);
+    for (let k = 0; k < DROP_POOL; k++) {
+      const c = dropRefs.current[k];
+      if (!c) continue;
+      const d = s.drops[k];
+      if (d) {
+        c.setAttribute("cx", d.x.toFixed(1));
+        c.setAttribute("cy", d.y.toFixed(1));
+        c.setAttribute("r", d.r.toFixed(2));
+      } else c.setAttribute("r", "0");
+    }
+  }, [level, rest, size, surfaceEnd]);
+
+  // (Re)build the surface when the size or level changes.
+  useEffect(() => {
+    if (size.w === 0) return;
+    const n = Math.max(8, Math.round(surfaceEnd / COLUMN) + 1);
+    sim.current = new Surface(n, surfaceEnd / (n - 1), rest - 1, Math.max(4, size.h - rest - 6));
+    draw();
+  }, [size, rest, surfaceEnd, draw]);
+
+  const tick = useCallback(
+    (t: number) => {
+      const s = sim.current;
+      if (!s) return;
+      const dt = Math.min(0.1, (t - (last.current || t)) / 1000);
+      last.current = t;
+      // Velocity can linger at tiny values after a stop: treat those as still.
+      const raw = Math.min(Math.max(speed.get(), 0) * 5, 1);
+      const flow = raw < 0.02 ? 0 : raw;
+      // A sudden stop: slosh back from the front.
+      if (prevFlow.current > 0.5 && flow < 0.05) s.slosh(tuning.slosh);
+      prevFlow.current = flow;
+      const steps = Math.max(1, Math.round(dt * 60));
+      for (let i = 0; i < steps; i++) s.step(flow, tuning);
+      draw();
+      if (flow === 0 && s.calm()) {
+        s.reset();
+        draw();
+        frame.current = 0;
+        last.current = 0;
+        return;
+      }
+      frame.current = requestAnimationFrame(loop.current);
+    },
+    [draw, speed, tuning],
+  );
+  useEffect(() => {
+    tickRef.current = tick;
+  }, [tick]);
+
+  const wake = useCallback(() => {
+    if (level === 0 || frame.current || !sim.current) return;
+    last.current = 0;
+    frame.current = requestAnimationFrame(loop.current);
+  }, [level]);
+
+  useEffect(
+    () => () => {
+      if (frame.current) cancelAnimationFrame(frame.current);
+      frame.current = 0;
+    },
+    [],
+  );
 
   useEffect(() => {
     // Only a real change moves the juice (React may run this effect twice on mount).
@@ -124,7 +215,7 @@ export function LiquidMeter({
     return () => controls.stop();
   }, [fraction, progress]);
 
-  // Per frame, without re-rendering: the count-up and the moving flag.
+  // Per frame, without re-rendering: the count-up, arrival and waking the surface.
   useMotionValueEvent(progress, "change", (p) => {
     if (!format && numberRef.current) numberRef.current.textContent = percent(p * max, max);
     const done = p >= 0.999;
@@ -132,19 +223,15 @@ export function LiquidMeter({
   });
   useMotionValueEvent(speed, "change", (v) => {
     const el = root.current;
-    if (!el) return;
-    if (Math.abs(v) > 0.005) el.dataset.moving = "";
-    else delete el.dataset.moving;
+    if (Math.abs(v) > 0.005) {
+      el?.setAttribute("data-moving", "");
+      wake();
+    } else el?.removeAttribute("data-moving");
   });
 
   useEffect(() => {
     if (liveRef.current) liveRef.current.textContent = arrived ? (completeLabel ?? "Complete") : "";
   }, [arrived, completeLabel]);
-
-  const front = useMemo(() => surfacePath(cfg.amp, 0), [cfg.amp]);
-  const back = useMemo(() => surfacePath(cfg.amp * 0.8, Math.PI * 0.9), [cfg.amp]);
-  const close = `L${VIEW_W} ${BAND} L0 ${BAND} Z`;
-  const waving = cfg.amp > 0;
 
   const staticText = format ? format(clamped, max) : percent(progress.get() * max, max);
   const done = arrived && completeLabel;
@@ -177,54 +264,64 @@ export function LiquidMeter({
       <div className="cj-meter__well">
         {level > 0 && <motion.span className="cj-meter__glow" style={{ scaleX: progress }} aria-hidden="true" />}
         <div
+          ref={tubeRef}
           className="cj-meter__tube"
           role="progressbar"
           aria-labelledby={labelId}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(fraction * 100)}
-          aria-valuetext={fraction >= 1 && completeLabel ? completeLabel : format ? format(clamped, max) : percent(clamped, max)}
+          aria-valuetext={
+            fraction >= 1 && completeLabel ? completeLabel : format ? format(clamped, max) : percent(clamped, max)
+          }
         >
           <motion.span className="cj-meter__tank" style={{ x }} aria-hidden="true">
-            <span className="cj-meter__body">
-              {cfg.bubbles > 0 && (
-                <span className="cj-meter__bubbles">
-                  {Array.from({ length: cfg.bubbles }, (_, i) => (
-                    <span
-                      key={i}
-                      className="cj-meter__bubble"
-                      style={
-                        {
-                          "--x": `${8 + ((i * 37) % 84)}%`,
-                          "--d": `${(i * 0.37).toFixed(2)}s`,
-                          "--t": `${1.1 + ((i * 3) % 4) * 0.15}s`,
-                        } as CSSProperties
-                      }
+            {size.w > 0 && (
+              <svg
+                className="cj-meter__juice"
+                width={tankW}
+                height={size.h}
+                viewBox={`0 0 ${tankW} ${size.h}`}
+              >
+                <defs>
+                  <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0" className="cj-meter__stop-top" />
+                    <stop offset="0.55" className="cj-meter__stop-mid" />
+                    <stop offset="1" className="cj-meter__stop-deep" />
+                  </linearGradient>
+                </defs>
+                <path ref={shapeRef} fill={`url(#${gradientId})`} />
+                {level > 0 && <path ref={crestRef} className="cj-meter__crest" />}
+                {level > 0 &&
+                  Array.from({ length: DROP_POOL }, (_, k) => (
+                    <circle
+                      key={k}
+                      ref={(el) => {
+                        dropRefs.current[k] = el;
+                      }}
+                      className="cj-meter__drop"
+                      r={0}
                     />
                   ))}
-                </span>
-              )}
-            </span>
-            {waving && (
-              <span className="cj-meter__waves">
-                <span className="cj-meter__track cj-meter__track--back" style={{ "--cj-wave-period": `${cfg.period * 1.45}s` } as CSSProperties}>
-                  <motion.svg className="cj-meter__surface" viewBox={`0 0 ${VIEW_W} ${BAND}`} preserveAspectRatio="none" style={{ scaleY: waveScale }}>
-                    <path className="cj-meter__fill" d={back + close} />
-                  </motion.svg>
-                </span>
-                <span className="cj-meter__track" style={{ "--cj-wave-period": `${cfg.period}s` } as CSSProperties}>
-                  <motion.svg className="cj-meter__surface" viewBox={`0 0 ${VIEW_W} ${BAND}`} preserveAspectRatio="none" style={{ scaleY: waveScale }}>
-                    <path className="cj-meter__fill" d={front + close} />
-                    <path className="cj-meter__crest" d={front} />
-                  </motion.svg>
-                </span>
-                {/* The run spans the juice; the glint rides it back to front. */}
-                <span className="cj-meter__glintrun">
-                  <span className="cj-meter__glint" />
-                </span>
+              </svg>
+            )}
+            {tuning.bubbles > 0 && (
+              <span className="cj-meter__bubbles">
+                {Array.from({ length: tuning.bubbles }, (_, i) => (
+                  <span
+                    key={i}
+                    className="cj-meter__bubble"
+                    style={
+                      {
+                        "--x": `${8 + ((i * 37) % 84)}%`,
+                        "--d": `${(i * 0.37).toFixed(2)}s`,
+                        "--t": `${1.1 + ((i * 3) % 4) * 0.15}s`,
+                      } as CSSProperties
+                    }
+                  />
+                ))}
               </span>
             )}
-            <span className="cj-meter__front" />
           </motion.span>
           <span className="cj-meter__frost" aria-hidden="true" />
         </div>

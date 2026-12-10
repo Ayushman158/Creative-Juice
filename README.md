@@ -215,11 +215,11 @@ A native button activated by click, so Space, Enter and assistive tech work as u
 
 ## Liquid meter
 
-For progress and amounts: uploads, storage, steps. It fills the way the hold button does, turned on its side. Peach-mango juice runs into a frosted tube from left to right at a steady pace, and because the tube is horizontal, its free surface is the top edge: the hold button's two phase-offset waves run along it with a light crest. While it fills, the waves swell, a glint rides the crest toward the front, and bubbles rise and pop at the surface, so the wait has something to watch. When it stops, the surface calms to a gentle roll. The number counts up with the juice, and the check appears when the juice actually reaches the end. It never overshoots or swings back.
+For progress and amounts: uploads, storage, steps. Peach-mango juice runs into a frosted tube from left to right at a steady pace, like the hold button fills. Because the tube is horizontal, the juice's free surface is its top edge, and it behaves like liquid: a small simulation of the surface reacts to the pour. Pouring pushes up a surge at the front, ripples run back along the surface, droplets hop off and splash back in, and when the pour stops the juice sloshes once and settles. At rest it is completely still and the simulation stops. The number counts up with the juice, and the check appears when the juice actually reaches the end. The juice itself never overshoots or moves backward.
 
 ### Install
 
-Copy `src/components/liquid-meter/` and `tokens.css`, then `npm install motion`. It does not need the button folders.
+Copy `src/components/liquid-meter/` (`LiquidMeter.tsx`, `LiquidMeter.css`, `surface.ts`, `index.ts`) and `tokens.css`, then `npm install motion`. It does not need the button folders.
 
 ### Use
 
@@ -246,19 +246,21 @@ import { LiquidMeter } from "./components/liquid-meter";
 
 | | 0 Subtle | 1 Juicy | 2 Extra |
 |---|---|---|---|
-| Fill | steady, flat top | steady, waves along the top | steady, bigger waves |
-| While filling | | waves swell, glint, 3 bubbles | waves swell, glint, 5 bubbles |
-| At rest | still | gentle roll | gentle roll |
+| Fill | steady, flat top | steady, live surface | steady, livelier surface |
+| While filling | | surge, ripples, a few droplets, 3 bubbles | bigger surge, more chop, more droplets, 5 bubbles |
+| When it stops | | sloshes once, settles in about 1.5 s | bigger slosh |
 | Complete | label + check | + glow under the tube | + glow under the tube |
 
-The fill runs at about a fifth of the tube per second (`FLOW_SPEED`), so typical upload steps join up; a big jump still arrives within 1.2 s. Dropping back (a reset) takes 0.3 s. With a custom `format`, the text shows the target value; the default percentage counts up with the juice.
+The fill runs at about a fifth of the tube per second (`FLOW_SPEED`), so typical upload steps join up; a big jump still arrives within 1.2 s. Dropping back (a reset) takes 0.3 s. With a custom `format`, the text shows the target value; the default percentage counts up with the juice. Surface tuning (surge, chop, droplets, slosh) is in `TUNING` in `LiquidMeter.tsx`; the physics constants are in `surface.ts`.
+
+**Performance:** the surface is one SVG path redrawn each frame only while the juice moves or settles (a deliberate exception to "animate only transform and opacity"; it holds 60 fps with the CPU throttled 4×). The juice's position is a transform.
 
 ### Colour and accessibility
 
 - Juice: peach `color-mix(#FF7A2F 42%, #FFE4C8)` at the top into mango `#FF7A2F`. Recolour with `--cj-meter-liquid` (the mango tone). Red stays the hold button's danger colour and grape is the squish button's.
 - The juice against the pale tube is about 2.2:1, below the 3:1 WCAG asks for graphics that carry meaning on their own. The value is always shown as text next to the bar, so nothing depends on the colour alone. If you hide the text, use a deeper `--cj-meter-liquid` (for example `#E85A0C`, 3.4:1).
 - `role="progressbar"` with `aria-valuenow`, the label as its name and the formatted text as `aria-valuetext`. Completion is announced once through a polite live region.
-- Like the hold button's, the surface keeps gently rolling while there is juice. Reduced motion gets level 0: a flat, still top. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
+- Reduced motion gets level 0: a flat, still top with no simulation. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
 
 ## Demo
 
