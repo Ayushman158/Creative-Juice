@@ -4,7 +4,7 @@ Squeeze more life into the interface.
 
 Creative Juice is an open-source set of React components for product UI states: the moments an app has to tell someone that something is happening, worked, or needs care. Copy the files in, like shadcn/ui. Every component does a real interface job and feels physical while doing it.
 
-This first release has one component: **Hold to Confirm**.
+Components: **Hold to Confirm** and **Squish button**.
 
 Source: [github.com/Ayushman158/Creative-Juice](https://github.com/Ayushman158/Creative-Juice)
 
@@ -153,13 +153,66 @@ Only `transform` and `opacity` animate. Progress is a Motion value, so holding n
 
 Current Chrome, Edge, Safari and Firefox (2023 onward). The CSS uses `color-mix()`, `:has()` and `contain: inline-size`.
 
+## Squish button
+
+For everyday actions: publish, save, send. It squishes when you press it, the juice sloshes when you let go, and if the action is async it shows it working, then done or failed. At rest it holds a little juice, below the label.
+
+### Install
+
+Copy `src/components/squish-button/` **and** `src/components/hold-button/` (it reuses the shell, liquid and label styles), plus `tokens.css`. Then `npm install motion`.
+
+### Use
+
+```tsx
+import { SquishButton } from "./components/squish-button";
+
+<SquishButton onPress={() => api.publish()} successLabel="Published">
+  Publish
+</SquishButton>
+```
+
+### Props
+
+| Prop | Type | Default | |
+|---|---|---|---|
+| `onPress` | `() => void \| Promise<unknown>` | required | Runs on click, Space or Enter. Return a promise to show working, then success or failure. |
+| `children` | `ReactNode` | required | Idle label. |
+| `workingLabel` | `string` | `"Working…"` | |
+| `successLabel` | `string` | `"Done"` | Shown with a check; the colour stays the same. |
+| `failedLabel` | `string` | `"Didn't work. Try again"` | Shown when the promise rejects without a message. |
+| `juice` | `0 \| 1 \| 2` | `1` | |
+| `disabled` | `boolean` | `false` | |
+| `resetAfter` | `number \| null` | `1600` | ms back to idle after success. |
+| `onStateChange` | `(state) => void` | | |
+
+### States
+
+```
+idle → working → confirmed → idle   promise resolved
+idle → working → failed → idle      promise rejected (after 2.4 s)
+idle → idle                         onPress returned nothing: just the squish
+```
+
+### Juice levels
+
+| | 0 Subtle | 1 Juicy | 2 Extra |
+|---|---|---|---|
+| Press | no scale | 0.96, spring | squash and stretch |
+| Release | none | springs back, juice sloshes | bouncy spring, bigger slosh |
+| Working | label | juice rocks gently | juice rocks more |
+| Success | fills, label + check | + soft pulse | + wobble, droplets |
+| Failure | drains, message | + shake | + shake |
+
+### Accessibility
+
+A native button activated by click, so Space, Enter and assistive tech work as usual. While busy it sets `aria-disabled` and `aria-busy` and ignores clicks, but keeps focus. A polite live region announces "Working", the success label and the failure message. Reduced motion gets level 0. Label contrast: 4.77:1 or better in every state.
+
 ## Demo
 
 `npm run dev`, then open the page. Add `?loop` for a controls-free loop for screen recording, and `&juice=0`, `1` or `2` to pick the level.
 
 ## Next version
 
-- Squish button with loading and success states.
 - Liquid meter.
 - An optional typed-confirmation mode for pointer users who cannot hold.
 

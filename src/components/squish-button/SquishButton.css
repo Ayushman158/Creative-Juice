@@ -1,0 +1,24 @@
+/* Squish button. Builds on HoldButton.css (shell, liquid, labels). */
+
+.cj-squish {
+  min-width: 180px;
+  transform-origin: 50% 70%;
+}
+
+/* Wider and deeper than the pill, so tilting never shows an edge. */
+.cj-squish .cj-liquid__slosh {
+  inset: 0 -18% -28px;
+  transform-origin: 50% 7px;
+}
+
+/* Pressed: the frost darkens a touch, like a thumb on jelly. */
+.cj-squish[data-pressed]:not([data-juice="0"]) .cj-hold__gloss {
+  opacity: 0.7;
+}
+
+.cj-squish[aria-disabled="true"] {
+  cursor: default;
+}
+.cj-squish[data-state="working"] {
+  cursor: progress;
+}

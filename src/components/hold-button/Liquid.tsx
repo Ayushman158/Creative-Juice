@@ -72,9 +72,11 @@ interface LiquidProps {
   labelCopy?: ReactNode;
   /** Wet highlight riding the surface (level 1+). */
   shine?: boolean;
+  /** Degrees. Tilts the juice (not the label) so it can slosh. */
+  tilt?: MotionValue<number>;
 }
 
-export function Liquid({ progress, juice, state, labelCopy, shine }: LiquidProps) {
+export function Liquid({ progress, juice, state, labelCopy, shine, tilt }: LiquidProps) {
   const level = JUICE[juice];
   // (1 - p) * 100% of the tank height: 0 = hidden below, 1 = full.
   const y = useTransform(progress, (p) => `${(1 - p) * 100}%`);
@@ -89,11 +91,13 @@ export function Liquid({ progress, juice, state, labelCopy, shine }: LiquidProps
   return (
     <span className="cj-liquid" aria-hidden="true">
       <motion.span className="cj-liquid__tank" style={{ y }}>
-        <Skin amp={amp} period={level.wavePeriod} tone="juice" />
-        <span className="cj-liquid__tone" data-on={state === "failed" || undefined}>
-          <Skin amp={amp} period={level.wavePeriod} tone="error" />
-        </span>
-        {shine && <span className="cj-liquid__shine" />}
+        <motion.span className="cj-liquid__slosh" style={tilt ? { rotate: tilt } : undefined}>
+          <Skin amp={amp} period={level.wavePeriod} tone="juice" />
+          <span className="cj-liquid__tone" data-on={state === "failed" || undefined}>
+            <Skin amp={amp} period={level.wavePeriod} tone="error" />
+          </span>
+          {shine && <span className="cj-liquid__shine" />}
+        </motion.span>
         {level.droplets > 0 && (
           <span className="cj-liquid__drops">
             {Array.from({ length: level.droplets }, (_, i) => (

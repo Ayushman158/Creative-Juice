@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig, animate } from "motion/react";
 import { HoldButton } from "./components/hold-button";
+import { SquishButton } from "./components/squish-button";
+import type { SquishState } from "./components/squish-button";
 import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
 
@@ -16,6 +18,8 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 const INSTALL = "npm install motion";
 const USAGE = `import { HoldButton } from "./components/hold-button";
+import { SquishButton } from "./components/squish-button";
+import type { SquishState } from "./components/squish-button";
 
 <HoldButton
   onConfirm={() => api.deleteProject(id)} // may return a promise
@@ -32,6 +36,10 @@ const FILES = [
   "components/hold-button/juice.ts",
   "components/hold-button/index.ts",
   "styles/tokens.css",
+  "components/squish-button/SquishButton.tsx  (needs hold-button)",
+  "components/squish-button/SquishButton.css",
+  "components/squish-button/useSquish.ts",
+  "components/squish-button/index.ts",
 ];
 
 export default function App() {
@@ -61,6 +69,15 @@ function Demo() {
           }, 1000);
         }
       }),
+    [failNext],
+  );
+
+  const [squishState, setSquishState] = useState<SquishState>("idle");
+  const onPublish = useCallback(
+    () =>
+      new Promise<void>((resolve, reject) =>
+        setTimeout(() => (failNext ? reject(new Error("Couldn't publish")) : resolve()), 1200),
+      ),
     [failNext],
   );
 
@@ -155,9 +172,40 @@ function Demo() {
           </div>
         </section>
 
+        <section className="demo__section" aria-labelledby="squish">
+          <h2 id="squish">Squish button</h2>
+          <p className="demo__muted">
+            For everyday actions. It squishes when you press it, the juice sloshes when you let go, and
+            it shows the request working, then done or failed. The controls above apply here too.
+          </p>
+          <div className="demo__card demo__card--squish">
+            <h3>Ready to publish?</h3>
+            <p className="demo__muted">Your changes go live for everyone.</p>
+            <div className="demo__action">
+              <SquishButton
+                juice={juice}
+                successLabel="Published"
+                onPress={onPublish}
+                onStateChange={setSquishState}
+              >
+                Publish
+              </SquishButton>
+            </div>
+            <div className="demo__foot">
+              <p className="demo__result" />
+              <p className="demo__state">
+                state <code>{squishState}</code>
+              </p>
+            </div>
+          </div>
+        </section>
+
         <section className="demo__section" aria-labelledby="use-it">
           <h2 id="use-it">Use it</h2>
-          <p>Copy these files into your project and install <code>motion</code>.</p>
+          <p>
+            Copy these files into your project and install <code>motion</code>. The squish button uses the hold
+            button's files, so copy both folders for it.
+          </p>
           <ul className="demo__files">
             {FILES.map((f) => (
               <li key={f}>

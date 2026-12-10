@@ -112,6 +112,13 @@
   will-change: transform;
 }
 
+/* Holds the juice skins; the squish button tilts it to slosh. */
+.cj-liquid__slosh {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+
 .cj-liquid__skin {
   position: absolute;
   inset: 0;
@@ -456,10 +463,11 @@
 /* Level 1+: labels slide as they swap, the check pops in. */
 .cj-hold:not([data-juice="0"]) .cj-hold__label {
   transform: translateY(6px);
+  /* The outgoing label clears out quickly so the two never read together. */
   transition:
-    opacity 240ms ease,
+    opacity 110ms ease-out,
     transform 320ms cubic-bezier(0.16, 1, 0.3, 1),
-    visibility 0s linear 240ms;
+    visibility 0s linear 110ms;
 }
 .cj-hold:not([data-juice="0"]) .cj-hold__label[data-on] {
   transform: none;
