@@ -215,7 +215,7 @@ A native button activated by click, so Space, Enter and assistive tech work as u
 
 ## Liquid meter
 
-For progress and amounts: uploads, storage, steps. Peach-mango juice flows into a frosted tube from left to right, like liquid running along a pipe. It never overshoots or swings back: it eases into each new value, and a change that arrives mid-flow carries on at the same speed, so a stepwise upload reads as one pour. While it flows, the front stretches into a tongue that leans (the bottom leads), and faint current streaks run through the juice. At rest it is completely still.
+For progress and amounts: uploads, storage, steps. It fills the way the hold button does, turned on its side. Peach-mango juice runs into a frosted tube from left to right at a steady pace, and its front is the surface: two waves, offset in phase, rolling along the front edge with a light crest. Deeper juice behind, brighter at the surface, and light cast on the page as it fills. Steps of an upload blend into one continuous pour; it never overshoots or swings back.
 
 ### Install
 
@@ -244,21 +244,22 @@ import { LiquidMeter } from "./components/liquid-meter";
 
 ### Juice levels
 
+Same wave settings as the hold button.
+
 | | 0 Subtle | 1 Juicy | 2 Extra |
 |---|---|---|---|
-| Flow | quick ease | smooth, overdamped (never overshoots) | same, a little quicker |
-| Front | flat | rounded; stretches and leans while flowing | stretches further |
-| While flowing | | current streaks | + splashes ahead of the front |
-| Complete | label + check | + soft glow | + soft glow |
+| Fill | steady, flat front | steady, gently rolling surface | steady, bigger rolling surface |
+| While moving | | | bubbles drift toward the surface |
+| Complete | label + check | + glow under the tube | + glow under the tube |
 
-Everything that moves is driven by the flow speed, so it fades out as the juice slows and stops when it stops.
+The fill runs at about a fifth of the tube per second (`FLOW_SPEED`), so typical upload steps join up; a big jump still arrives within 1.2 s. Dropping back (a reset) takes 0.3 s.
 
 ### Colour and accessibility
 
 - Juice: peach `color-mix(#FF7A2F 42%, #FFE4C8)` at the top into mango `#FF7A2F`. Recolour with `--cj-meter-liquid` (the mango tone). Red stays the hold button's danger colour and grape is the squish button's.
-- The juice against the pale tube is 2.19:1, below the 3:1 WCAG asks for graphics that carry meaning on their own. The value is always shown as text next to the bar, so nothing depends on the colour alone. If you hide the text, use a deeper `--cj-meter-liquid` (for example `#E85A0C`, 3.4:1).
+- The juice against the pale tube is about 2.2:1, below the 3:1 WCAG asks for graphics that carry meaning on their own. The value is always shown as text next to the bar, so nothing depends on the colour alone. If you hide the text, use a deeper `--cj-meter-liquid` (for example `#E85A0C`, 3.4:1).
 - `role="progressbar"` with `aria-valuenow`, the label as its name and the formatted text as `aria-valuetext`. Completion is announced once through a polite live region.
-- Reduced motion gets level 0. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
+- Like the hold button's, the surface keeps gently rolling while there is juice. Reduced motion gets level 0: a flat, still front. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
 
 ## Demo
 

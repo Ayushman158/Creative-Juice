@@ -225,8 +225,9 @@ function Demo() {
         <section className="demo__section" aria-labelledby="meter">
           <h2 id="meter">Liquid meter</h2>
           <p className="demo__muted">
-            For progress and amounts. The juice flows into each new value like liquid running along a
-            pipe, then settles and stays still. The juice control above applies here too.
+            For progress and amounts. It fills the way the hold button does, turned on its side: the
+            juice runs in at a steady pace with a rolling surface at its front. The juice control above
+            applies here too.
           </p>
           <div className="demo__card demo__card--meters">
             <LiquidMeter
