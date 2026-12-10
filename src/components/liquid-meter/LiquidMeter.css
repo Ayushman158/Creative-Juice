@@ -1,14 +1,18 @@
 /* Liquid meter. Needs tokens.css (or your own --cj-* values).
-   The hold button's fill, turned on its side: the front is the surface. */
+   The hold button's fill, turned on its side: being horizontal, the
+   juice's free surface is its top edge. */
 
 .cj-meter {
-  /* Peach mango juice: ripe mango behind, bright peach at the surface where
+  /* Peach mango juice: ripe mango below, bright peach at the surface where
      the light comes through. Recolour with --cj-meter-liquid (the mango tone). */
   --_liquid: var(--cj-meter-liquid, #ff7a2f);
-  --_top: color-mix(in srgb, var(--_liquid) 55%, #ffd9b8);
+  --_top: color-mix(in srgb, var(--_liquid) 50%, #ffd9b8);
   --_deep: color-mix(in srgb, var(--_liquid) 85%, #c2410c);
   --_frost: color-mix(in srgb, var(--_liquid) 6%, #fff);
-  --_crest: color-mix(in srgb, var(--_liquid) 20%, #fff);
+  --_crest: color-mix(in srgb, var(--_liquid) 16%, #fff);
+  --_juice: linear-gradient(to bottom, var(--_top), var(--_liquid) 55%, var(--_deep));
+  /* Air above the juice: the surface's resting line sits this far down. */
+  --_air: 6px;
 
   display: grid;
   gap: 8px;
@@ -72,14 +76,14 @@
 
 .cj-meter__tube {
   position: relative;
-  height: 24px;
+  height: 26px;
   border-radius: 999px;
   overflow: hidden;
   background: var(--_frost);
   border: 1px solid color-mix(in srgb, var(--_liquid) 24%, white);
 }
 
-/* The tank: juice body plus the 14 px wave band at its front. */
+/* The tank: the juice plus its 14 px rounded front. */
 .cj-meter__tank {
   position: absolute;
   top: 0;
@@ -89,68 +93,116 @@
   will-change: transform;
 }
 
-/* Deeper juice behind, brighter toward the surface (like the hold button,
-   where it is deeper at the bottom and brighter at the top). */
 .cj-meter__body {
   position: absolute;
-  top: 0;
+  top: var(--_air);
   bottom: 0;
   left: 0;
-  right: 13px; /* 1 px under the wave band, so no seam */
+  right: 13px; /* 1 px under the front, so no seam */
   overflow: hidden;
-  background: linear-gradient(to right, var(--_deep), var(--_liquid) 55%, var(--_top));
+  background: var(--_juice);
 }
 
-/* The surface: two vertical waves rolling along the front edge. */
-.cj-meter__wave {
+/* The end of the juice: rounded, a little fuller at the bottom. */
+.cj-meter__front {
   position: absolute;
-  top: 0;
+  top: var(--_air);
+  bottom: 0;
   right: 0;
   width: 15px;
-  height: 400%;
-  overflow: visible;
+  border-radius: 0 60% 50% 0 / 0 65% 50% 0;
+  background: var(--_juice);
 }
-.cj-meter__wave[data-waving] {
+
+/* ---------- The surface along the top ---------- */
+
+.cj-meter__waves {
+  position: absolute;
+  left: 0;
+  right: 14px;
+  top: calc(var(--_air) - 5px);
+  height: 10px;
+  overflow: hidden;
+  /* Fades just before the front, so the surface never ends in a step. */
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent calc(100% - 2px));
+  mask-image: linear-gradient(to right, #000 calc(100% - 22px), transparent calc(100% - 2px));
+}
+
+/* The track slides (CSS); the svg inside swells (Motion). Separate elements,
+   so the two transforms never clash. */
+.cj-meter__track {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 200%;
   animation: cj-meter-wave var(--cj-wave-period, 2.8s) linear infinite;
 }
-.cj-meter__wave--back {
-  opacity: 0.55;
+.cj-meter__track--back {
+  opacity: 0.5;
   animation-direction: reverse;
 }
-.cj-meter__wave path {
+.cj-meter__surface {
+  display: block;
+  width: 100%;
+  height: 10px;
+  overflow: visible;
+  transform-origin: 50% 50%;
+}
+.cj-meter__fill {
   fill: var(--_top);
 }
-.cj-meter__wave .cj-meter__crest {
+.cj-meter__crest {
   fill: none;
   stroke: var(--_crest);
-  stroke-width: 1.6;
+  stroke-width: 1.5;
   vector-effect: non-scaling-stroke;
 }
 
-/* Bubbles, level 2: drifting toward the surface while the juice moves. */
+/* A glint of light riding the crest toward the front while juice flows.
+   The run is as wide as the juice, so translateX(100%) means "to the front". */
+.cj-meter__glintrun {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  animation: cj-meter-glint 1.6s cubic-bezier(0.45, 0, 0.55, 1) infinite;
+  animation-play-state: paused;
+}
+.cj-meter__glint {
+  position: absolute;
+  top: 3px;
+  left: -26px;
+  width: 26px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(to right, rgb(255 255 255 / 0), rgb(255 255 255 / 0.95), rgb(255 255 255 / 0));
+}
+
+/* Bubbles: rise through the juice and pop with a small ring at the surface. */
 .cj-meter__bubbles {
   position: absolute;
   inset: 0;
   opacity: 0;
-  transition: opacity 300ms ease-out;
+  transition: opacity 400ms ease-out;
 }
 .cj-meter__bubble {
   position: absolute;
-  right: -6px;
-  top: var(--y);
-  width: 5px;
-  height: 5px;
-  margin-top: -2.5px;
+  left: var(--x);
+  bottom: -4px;
+  width: 4px;
+  height: 4px;
   border-radius: 50%;
-  background: rgb(255 255 255 / 0.6);
-  animation: cj-meter-bubble 1.3s cubic-bezier(0.3, 0, 0.6, 1) var(--d) infinite;
+  border: 1px solid rgb(255 255 255 / 0.85);
+  background: rgb(255 255 255 / 0.35);
+  animation: cj-meter-bubble var(--t, 1.2s) cubic-bezier(0.4, 0, 0.7, 1) var(--d, 0s) infinite;
   animation-play-state: paused;
+}
+
+/* Everything that tells the story of the upload runs while juice flows. */
+.cj-meter[data-moving] .cj-meter__glintrun,
+.cj-meter[data-moving] .cj-meter__bubble {
+  animation-play-state: running;
 }
 .cj-meter[data-moving] .cj-meter__bubbles {
   opacity: 1;
-}
-.cj-meter[data-moving] .cj-meter__bubble {
-  animation-play-state: running;
 }
 
 /* Frosted glass over the juice: milky rim and soft top light. */
@@ -159,41 +211,77 @@
   inset: 0;
   border-radius: inherit;
   pointer-events: none;
-  background: linear-gradient(to bottom, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 40%);
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 35%);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.6),
     inset 0 -3px 6px -3px color-mix(in srgb, var(--_deep) 50%, transparent);
+}
+
+/* Level 0: a plain fill. No air gap, no surface, no frost. */
+.cj-meter[data-juice="0"] {
+  --_air: 0px;
+}
+.cj-meter[data-juice="0"] .cj-meter__front {
+  border-radius: 0;
 }
 .cj-meter[data-juice="0"] .cj-meter__frost {
   display: none;
 }
 
 @keyframes cj-meter-wave {
+  from {
+    transform: translateX(-50%);
+  }
   to {
-    transform: translateY(-50%);
+    transform: translateX(0);
+  }
+}
+
+/* Rides from the back of the juice to its front, then fades. */
+@keyframes cj-meter-glint {
+  0% {
+    transform: translateX(0);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(100%);
+    opacity: 0;
   }
 }
 
 @keyframes cj-meter-bubble {
   0% {
-    transform: translateX(-60px) scale(0.6);
+    transform: translateY(0) scale(0.5);
     opacity: 0;
   }
-  25% {
+  15% {
     opacity: 1;
   }
+  80% {
+    transform: translateY(-15px) scale(1);
+    opacity: 1;
+  }
+  /* pop: a quick ring at the surface */
   100% {
-    transform: translateX(0) scale(1);
+    transform: translateY(-16px) scale(2.2);
     opacity: 0;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .cj-meter__wave,
+  .cj-meter__track,
+  .cj-meter__glintrun,
   .cj-meter__bubble {
     animation: none !important;
   }
-  .cj-meter__bubbles {
+  .cj-meter__bubbles,
+  .cj-meter__glintrun {
     display: none;
   }
 }
@@ -203,18 +291,14 @@
     border: 2px solid CanvasText;
     background: Canvas;
   }
-  .cj-meter__body {
+  .cj-meter__body,
+  .cj-meter__front {
     forced-color-adjust: none;
     background: Highlight;
   }
-  .cj-meter__wave path {
-    forced-color-adjust: none;
-    fill: Highlight;
-  }
+  .cj-meter__waves,
   .cj-meter__frost,
   .cj-meter__glow,
-  .cj-meter__wave .cj-meter__crest,
-  .cj-meter__wave--back,
   .cj-meter__bubbles {
     display: none;
   }

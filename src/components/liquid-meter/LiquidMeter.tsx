@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import {
   animate,
@@ -6,6 +6,7 @@ import {
   useMotionValue,
   useMotionValueEvent,
   useReducedMotionConfig,
+  useSpring,
   useTransform,
   useVelocity,
 } from "motion/react";
@@ -14,11 +15,15 @@ import "./LiquidMeter.css";
 /*
   Liquid meter: the hold button's fill, turned on its side.
 
-  The hold button's juice rises at a steady speed with a waving surface on
-  top. Here the juice runs left to right at a steady speed, and its front is
-  the surface: two waves, offset in phase, rolling along the front edge with
-  a light crest. Deeper juice behind, brighter at the surface, bubbles moving
-  toward the surface at Extra, and light cast on the page as it fills.
+  - The juice runs left to right at a steady pace (like holding the hold
+    button), never overshooting or swinging back.
+  - Being horizontal, its free surface is the top edge: the hold button's
+    two phase-offset waves run along it with a light crest, traveling
+    forward. They swell while juice is flowing and calm to a gentle roll.
+  - While it fills, a glint rides the crest toward the front and bubbles
+    rise and pop at the surface, so the wait has something to watch.
+  - The number counts up with the juice, and the check appears when the
+    juice actually arrives.
 */
 
 export type Juice = 0 | 1 | 2;
@@ -29,20 +34,20 @@ export interface LiquidMeterProps {
   max?: number;
   /** Visible label, also the progress bar's accessible name. */
   label: ReactNode;
-  /** Text after the label. Defaults to a whole percentage. */
+  /** Text after the label. Defaults to a whole percentage, counting up with the juice. */
   format?: (value: number, max: number) => string;
-  /** Shown with a check when value reaches max, and announced. */
+  /** Shown with a check when the juice reaches the end, and announced. */
   completeLabel?: string;
   juice?: Juice;
   className?: string;
   style?: CSSProperties;
 }
 
-/** Same wave settings as the hold button: amplitude (px) and seconds per loop. */
+/** Same wave settings as the hold button, scaled to the slimmer tube. */
 const LEVEL = {
-  0: { amp: 0, period: 0, bubbles: 0 },
-  1: { amp: 2.6, period: 2.8, bubbles: 0 },
-  2: { amp: 5, period: 1.9, bubbles: 4 },
+  0: { amp: 0, period: 0, bubbles: 0, rest: 0 },
+  1: { amp: 2, period: 2.8, bubbles: 3, rest: 0.45 },
+  2: { amp: 3, period: 1.9, bubbles: 5, rest: 0.55 },
 };
 
 /** Fill speed while rising, in tubes per second: steady, like holding, and
@@ -53,22 +58,18 @@ const MAX_FLOW_S = 1.2;
 /** Draining back (a reset) is quick, like letting go of the hold button. */
 const DRAIN_S = 0.3;
 
-/** Width of the wave band at the front, px (matches the CSS). */
-const BAND = 14;
-const VIEW_H = 400;
+/** Surface band height, px (matches the CSS). */
+const BAND = 10;
+const VIEW_W = 400;
 
-/**
-  A vertical sine along the front: two wavelengths over the svg's height
-  (4 x the tube), so sliding it up by 50% loops seamlessly and the visible
-  part shows a gentle roll, not a zigzag.
-*/
-function frontPath(amp: number, phase: number) {
+/** Two waves per tube width over a 200%-wide band, so sliding 50% loops. */
+function surfacePath(amp: number, phase: number) {
   const mid = BAND / 2;
   let d = "";
   for (let i = 0; i <= 96; i++) {
-    const y = (i / 96) * VIEW_H;
-    const x = mid + amp * Math.sin((y / VIEW_H) * 2 * Math.PI * 2 + phase);
-    d += `${i === 0 ? "M" : "L"}${x.toFixed(2)} ${y.toFixed(1)}`;
+    const x = (i / 96) * VIEW_W;
+    const y = mid + amp * Math.sin((x / VIEW_W) * 4 * Math.PI * 2 + phase);
+    d += `${i === 0 ? "M" : "L"}${x.toFixed(1)} ${y.toFixed(2)}`;
   }
   return d;
 }
@@ -79,7 +80,7 @@ export function LiquidMeter({
   value,
   max = 100,
   label,
-  format = percent,
+  format,
   completeLabel,
   juice = 1,
   className,
@@ -91,14 +92,19 @@ export function LiquidMeter({
 
   const clamped = Math.min(Math.max(value, 0), max);
   const fraction = max > 0 ? clamped / max : 0;
-  const complete = clamped >= max;
 
   const progress = useMotionValue(fraction);
   const speed = useVelocity(progress);
-  // (1 - p) * 100% of the tank's width: 0 = hidden left, 1 = full.
   const x = useTransform(progress, (p) => `${-(1 - p) * 100}%`);
+  // Waves swell while juice flows, then calm to a gentle roll.
+  const flowing = useTransform(speed, (v) => Math.min(Math.abs(v) * 5, 1));
+  const swell = useSpring(flowing, { stiffness: 40, damping: 14 });
+  const waveScale = useTransform(swell, (s) => cfg.rest + (1 - cfg.rest) * Math.min(Math.max(s, 0), 1));
 
+  // The juice has arrived at the end (drives the check and the announcement).
+  const [arrived, setArrived] = useState(fraction >= 1);
   const root = useRef<HTMLDivElement>(null);
+  const numberRef = useRef<HTMLSpanElement>(null);
   const liveRef = useRef<HTMLSpanElement>(null);
   const shown = useRef(fraction);
   const labelId = useId();
@@ -110,8 +116,7 @@ export function LiquidMeter({
     const from = progress.get();
     const controls =
       fraction >= from
-        ? // Rising: a steady speed, exactly like holding the hold button.
-          animate(progress, fraction, {
+        ? animate(progress, fraction, {
             duration: Math.min((fraction - from) / FLOW_SPEED, MAX_FLOW_S),
             ease: "linear",
           })
@@ -119,7 +124,12 @@ export function LiquidMeter({
     return () => controls.stop();
   }, [fraction, progress]);
 
-  // Bubbles run only while the juice is moving.
+  // Per frame, without re-rendering: the count-up and the moving flag.
+  useMotionValueEvent(progress, "change", (p) => {
+    if (!format && numberRef.current) numberRef.current.textContent = percent(p * max, max);
+    const done = p >= 0.999;
+    if (done !== arrived) setArrived(done);
+  });
   useMotionValueEvent(speed, "change", (v) => {
     const el = root.current;
     if (!el) return;
@@ -128,14 +138,16 @@ export function LiquidMeter({
   });
 
   useEffect(() => {
-    if (liveRef.current) liveRef.current.textContent = complete ? (completeLabel ?? "Complete") : "";
-  }, [complete, completeLabel]);
+    if (liveRef.current) liveRef.current.textContent = arrived ? (completeLabel ?? "Complete") : "";
+  }, [arrived, completeLabel]);
 
-  const front = useMemo(() => frontPath(cfg.amp, 0), [cfg.amp]);
-  const back = useMemo(() => frontPath(cfg.amp * 0.8, Math.PI * 0.9), [cfg.amp]);
-  const close = `L0 ${VIEW_H} L0 0 Z`;
+  const front = useMemo(() => surfacePath(cfg.amp, 0), [cfg.amp]);
+  const back = useMemo(() => surfacePath(cfg.amp * 0.8, Math.PI * 0.9), [cfg.amp]);
+  const close = `L${VIEW_W} ${BAND} L0 ${BAND} Z`;
   const waving = cfg.amp > 0;
-  const valueText = complete && completeLabel ? completeLabel : format(clamped, max);
+
+  const staticText = format ? format(clamped, max) : percent(progress.get() * max, max);
+  const done = arrived && completeLabel;
 
   return (
     <div
@@ -143,19 +155,23 @@ export function LiquidMeter({
       className={className ? `cj-meter ${className}` : "cj-meter"}
       style={style}
       data-juice={level}
-      data-complete={complete || undefined}
+      data-complete={arrived || undefined}
     >
       <div className="cj-meter__head">
         <span id={labelId} className="cj-meter__label">
           {label}
         </span>
         <span className="cj-meter__value" aria-hidden="true">
-          {complete && completeLabel && (
-            <svg className="cj-meter__check" viewBox="0 0 16 16">
-              <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
-            </svg>
+          {done ? (
+            <>
+              <svg className="cj-meter__check" viewBox="0 0 16 16">
+                <path d="M3.5 8.5 6.5 11.5 12.5 4.5" />
+              </svg>
+              {completeLabel}
+            </>
+          ) : (
+            <span ref={numberRef}>{staticText}</span>
           )}
-          {valueText}
         </span>
       </div>
       <div className="cj-meter__well">
@@ -167,7 +183,7 @@ export function LiquidMeter({
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(fraction * 100)}
-          aria-valuetext={valueText}
+          aria-valuetext={fraction >= 1 && completeLabel ? completeLabel : format ? format(clamped, max) : percent(clamped, max)}
         >
           <motion.span className="cj-meter__tank" style={{ x }} aria-hidden="true">
             <span className="cj-meter__body">
@@ -177,31 +193,38 @@ export function LiquidMeter({
                     <span
                       key={i}
                       className="cj-meter__bubble"
-                      style={{ "--y": `${22 + ((i * 41) % 60)}%`, "--d": `${(i * 0.31).toFixed(2)}s` } as CSSProperties}
+                      style={
+                        {
+                          "--x": `${8 + ((i * 37) % 84)}%`,
+                          "--d": `${(i * 0.37).toFixed(2)}s`,
+                          "--t": `${1.1 + ((i * 3) % 4) * 0.15}s`,
+                        } as CSSProperties
+                      }
                     />
                   ))}
                 </span>
               )}
             </span>
-            <svg
-              className="cj-meter__wave cj-meter__wave--back"
-              viewBox={`0 0 ${BAND + 1} ${VIEW_H}`}
-              preserveAspectRatio="none"
-              style={waving ? ({ "--cj-wave-period": `${cfg.period * 1.45}s` } as CSSProperties) : undefined}
-              data-waving={waving || undefined}
-            >
-              {waving && <path d={back + close} />}
-            </svg>
-            <svg
-              className="cj-meter__wave cj-meter__wave--front"
-              viewBox={`0 0 ${BAND + 1} ${VIEW_H}`}
-              preserveAspectRatio="none"
-              style={waving ? ({ "--cj-wave-period": `${cfg.period}s` } as CSSProperties) : undefined}
-              data-waving={waving || undefined}
-            >
-              <path className="cj-meter__surface" d={front + close} />
-              {waving && <path className="cj-meter__crest" d={front} />}
-            </svg>
+            {waving && (
+              <span className="cj-meter__waves">
+                <span className="cj-meter__track cj-meter__track--back" style={{ "--cj-wave-period": `${cfg.period * 1.45}s` } as CSSProperties}>
+                  <motion.svg className="cj-meter__surface" viewBox={`0 0 ${VIEW_W} ${BAND}`} preserveAspectRatio="none" style={{ scaleY: waveScale }}>
+                    <path className="cj-meter__fill" d={back + close} />
+                  </motion.svg>
+                </span>
+                <span className="cj-meter__track" style={{ "--cj-wave-period": `${cfg.period}s` } as CSSProperties}>
+                  <motion.svg className="cj-meter__surface" viewBox={`0 0 ${VIEW_W} ${BAND}`} preserveAspectRatio="none" style={{ scaleY: waveScale }}>
+                    <path className="cj-meter__fill" d={front + close} />
+                    <path className="cj-meter__crest" d={front} />
+                  </motion.svg>
+                </span>
+                {/* The run spans the juice; the glint rides it back to front. */}
+                <span className="cj-meter__glintrun">
+                  <span className="cj-meter__glint" />
+                </span>
+              </span>
+            )}
+            <span className="cj-meter__front" />
           </motion.span>
           <span className="cj-meter__frost" aria-hidden="true" />
         </div>
