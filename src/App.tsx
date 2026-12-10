@@ -3,7 +3,9 @@ import { MotionConfig, animate } from "motion/react";
 import { HoldButton } from "./components/hold-button";
 import { SquishButton } from "./components/squish-button";
 import { LiquidMeter } from "./components/liquid-meter";
-import { SplashMenu } from "./components/splash-menu";
+import { SPLASH_PRESETS, SplashMenu } from "./components/splash-menu";
+import { DialRoot, useDialKitController } from "dialkit";
+import "dialkit/styles.css";
 import type { SquishState } from "./components/squish-button";
 import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
@@ -17,6 +19,9 @@ const LEVELS: { value: Juice; label: string }[] = [
 ];
 
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+/** Live tuning dials: always on the dev server, and on a build with ?dials. */
+const DIALS = import.meta.env.DEV || new URLSearchParams(window.location.search).has("dials");
 
 const INSTALL = "npm install motion";
 const USAGE = `import { HoldButton } from "./components/hold-button";
@@ -102,6 +107,19 @@ function Demo() {
 
   const [squishState, setSquishState] = useState<SquishState>("idle");
   const [picked, setPicked] = useState<string | null>(null);
+  // Dials for the Splash menu. Picking a juice level loads its preset here.
+  const splashDials = useDialKitController("Splash menu", {
+    speed: [SPLASH_PRESETS[1].speed, 0.4, 2.5, 0.05],
+    gooeyness: [SPLASH_PRESETS[1].gooeyness, 0, 1, 0.01],
+    juiciness: [SPLASH_PRESETS[1].juiciness, 0, 1, 0.01],
+    splashes: [SPLASH_PRESETS[1].splashes, 0, 16, 1],
+    radius: [80, 50, 130, 1],
+  });
+  const { setValues: setSplashDials } = splashDials;
+  useEffect(() => {
+    setSplashDials({ ...SPLASH_PRESETS[juice] });
+  }, [juice, setSplashDials]);
+  const dial = splashDials.values;
   const [upload, setUpload] = useState(0);
   const uploading = useRef(false);
   const runUpload = async () => {
@@ -141,6 +159,7 @@ function Demo() {
 
   return (
     <MotionConfig reducedMotion={reduced ? "always" : "user"}>
+      {DIALS && <DialRoot position="bottom-right" productionEnabled defaultOpen />}
       <div className="demo">
         <header className="demo__head">
           <p className="demo__brand">Creative Juice</p>
@@ -286,6 +305,12 @@ function Demo() {
             <div className="demo__splash-stage">
               <SplashMenu
                 juice={juice}
+                tuning={
+                  DIALS
+                    ? { speed: dial.speed, gooeyness: dial.gooeyness, juiciness: dial.juiciness, splashes: dial.splashes }
+                    : undefined
+                }
+                radius={DIALS ? dial.radius : 80}
                 label="Create"
                 items={SPLASH_ITEMS}
                 onSelect={(id) => setPicked(SPLASH_ITEMS.find((i) => i.id === id)?.label ?? id)}

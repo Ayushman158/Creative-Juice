@@ -268,7 +268,7 @@ For a few quick actions, like a "create" button. A grape-juice bubble with a "+"
 
 ### Install
 
-Copy `src/components/splash-menu/` and `tokens.css`, then `npm install motion`. It does not need the other folders.
+Copy `src/components/splash-menu/` (`SplashMenu.tsx`, `SplashMenu.css`, `presets.ts`, `index.ts`) and `tokens.css`, then `npm install motion`. It does not need the other folders, or DialKit.
 
 ### Use
 
@@ -294,7 +294,8 @@ import { SplashMenu } from "./components/splash-menu";
 | `label` | `string` | `"Open menu"` | Accessible name of the "+". |
 | `direction` | `"up" \| "down" \| "around"` | `"up"` | A fan above or below, or a full circle. |
 | `radius` | `number` | `80` | px from the "+" to each bubble. |
-| `juice` | `0 \| 1 \| 2` | `1` | |
+| `juice` | `0 \| 1 \| 2` | `1` | A preset of the tuning below. |
+| `tuning` | `Partial<SplashTuning>` | | Overrides the preset: `speed` (0.4–2.5), `gooeyness` (0–1), `juiciness` (0–1), `splashes` (droplets on opening). Reduced motion still wins. |
 
 ### Juice levels
 
@@ -304,9 +305,15 @@ import { SplashMenu } from "./components/splash-menu";
 | Press | | squish | squash and stretch |
 | Close | quick | bubbles merge back | merge, droplets pulled back in |
 
+Presets (`SPLASH_PRESETS` in `presets.ts`): Subtle `{ speed 1.6, gooeyness 0, juiciness 0, splashes 0 }`, Juicy `{ 1, 0.55, 0.45, 6 }`, Extra `{ 0.9, 0.75, 0.85, 11 }`. Droplets splash out around the burst when it opens, and a smaller spatter when it merges back.
+
+### Tuning it live
+
+The demo page has a DialKit panel (bottom right) with Speed, Gooeyness, Juiciness, Splashes and Radius. It shows on the dev server and on any build with `?dials` in the URL. Picking Subtle, Juicy or Extra loads that preset into the dials; drag from there, and use the panel's Copy parameters to keep a setting. DialKit is a dev dependency of the demo only.
+
 ### How it's built
 
-Two layers share the same Motion values: a goo layer of plain juice circles under a small SVG filter (blur, then a sharp alpha threshold), and a crisp layer with the real buttons, gloss, icons and labels, which is never blurred. The filter only covers the small burst area. Bubbles move with transforms only.
+Two layers share the same Motion values: a goo layer of plain juice circles under a small SVG filter (blur, then a sharp alpha threshold), and a crisp layer with the real buttons, gloss, icons and labels, which is never blurred. The filter only covers the small burst area. Bubbles move with transforms only. Each bubble's size and its icon's visibility follow its distance from the "+", so splitting and merging are one continuous motion.
 
 ### Accessibility
 
