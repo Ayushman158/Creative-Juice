@@ -1,0 +1,185 @@
+/* Liquid meter. Needs tokens.css (or your own --cj-* values). */
+
+.cj-meter {
+  /* Its own juice: deepened coral, so the fill keeps 3:1 against the frost.
+     Red means danger (hold button), grape is the squish button.
+     Recolour with --cj-meter-liquid. */
+  --_liquid: var(--cj-meter-liquid, color-mix(in srgb, var(--cj-coral, #ff7043) 72%, var(--cj-ink, #9f2433)));
+  --_top: color-mix(in srgb, var(--_liquid) 90%, #fff);
+  --_deep: color-mix(in srgb, var(--_liquid) 82%, black);
+  --_frost: color-mix(in srgb, var(--_liquid) 7%, #fff);
+
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  font-family: var(--cj-font, inherit);
+}
+
+.cj-meter__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+  font-size: 15px;
+  line-height: 1.3;
+}
+
+.cj-meter__label {
+  color: var(--cj-ink, #9f2433);
+  font-weight: 550;
+}
+
+.cj-meter__value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--cj-ink-soft, #ad444f);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.cj-meter__check {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ---------- Tube ---------- */
+
+.cj-meter__tube {
+  position: relative;
+  height: 22px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--_frost);
+  border: 1px solid color-mix(in srgb, var(--_liquid) 22%, white);
+  transform-origin: 0 50%;
+}
+
+.cj-meter__tank {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: calc(100% + 10px); /* EDGE */
+  will-change: transform;
+}
+
+.cj-meter__body {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 10px;
+  background: linear-gradient(to bottom, var(--_top), var(--_liquid) 45%, var(--_deep));
+}
+
+/* The front of the juice: rounded, like juice pushing through a tube.
+   It wobbles (scaleX, from its left edge) when the value changes. */
+.cj-meter__edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  right: 0;
+  width: 11px; /* 1 px overlap with the body, so no seam shows */
+  /* A half-ellipse: full width horizontally, half the height vertically.
+     (A huge radius here would make the browser shrink every corner.) */
+  border-radius: 0 100% 100% 0 / 0 50% 50% 0;
+  background: linear-gradient(to bottom, var(--_top), var(--_liquid) 45%, var(--_deep));
+  transform-origin: 0 50%;
+}
+.cj-meter[data-juice="0"] .cj-meter__edge {
+  border-radius: 0;
+}
+
+/* Bubbles, level 2: a few rise through the juice while it moves. */
+.cj-meter__bubbles {
+  position: absolute;
+  inset: 0 10px 0 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 300ms ease-out;
+}
+.cj-meter__bubble {
+  position: absolute;
+  left: var(--x);
+  bottom: -6px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 0.6);
+  animation: cj-meter-rise 1.1s cubic-bezier(0.3, 0, 0.6, 1) var(--d) infinite;
+  animation-play-state: paused;
+}
+
+/* Only while the value is changing. A meter at rest stays still. */
+.cj-meter[data-moving] .cj-meter__bubble {
+  animation-play-state: running;
+}
+.cj-meter[data-moving] .cj-meter__bubbles {
+  opacity: 1;
+}
+
+/* Frosted glass over the juice: milky rim and soft top light. */
+.cj-meter__frost {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(to bottom, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0) 45%);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.6),
+    inset 0 -3px 6px -3px color-mix(in srgb, var(--_liquid) 45%, transparent);
+}
+.cj-meter[data-juice="0"] .cj-meter__frost {
+  display: none;
+}
+
+/* Complete, level 1+: a soft glow under the tube, in the juice colour. */
+.cj-meter:not([data-juice="0"])[data-complete] .cj-meter__tube {
+  box-shadow: 0 6px 14px -8px color-mix(in srgb, var(--_liquid) 70%, transparent);
+  transition: box-shadow 300ms ease-out;
+}
+
+@keyframes cj-meter-rise {
+  0% {
+    transform: translateY(0) scale(0.6);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-22px) scale(1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cj-meter__bubble {
+    animation: none !important;
+  }
+  .cj-meter__bubbles {
+    display: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .cj-meter__tube {
+    border: 2px solid CanvasText;
+    background: Canvas;
+  }
+  .cj-meter__body,
+  .cj-meter__edge {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+  .cj-meter__frost,
+  .cj-meter__bubbles {
+    display: none;
+  }
+}

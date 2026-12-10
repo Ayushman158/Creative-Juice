@@ -4,7 +4,7 @@ Squeeze more life into the interface.
 
 Creative Juice is an open-source set of React components for product UI states: the moments an app has to tell someone that something is happening, worked, or needs care. Copy the files in, like shadcn/ui. Every component does a real interface job and feels physical while doing it.
 
-Components: **Hold to Confirm** and **Squish button**.
+Components: **Hold to Confirm**, **Squish button** and **Liquid meter**.
 
 Source: [github.com/Ayushman158/Creative-Juice](https://github.com/Ayushman158/Creative-Juice)
 
@@ -213,13 +213,56 @@ idle → idle                         onPress returned nothing: just the squish
 
 A native button activated by click, so Space, Enter and assistive tech work as usual. While busy it sets `aria-disabled` and `aria-busy` and ignores clicks, but keeps focus. A polite live region announces "Working", the success label and the failure message. Reduced motion gets level 0. Label contrast: 4.77:1 or better in every state.
 
+## Liquid meter
+
+For progress and amounts: uploads, storage, steps. A frosted tube fills with juice from left to right. When the value changes, the juice flows to it, its rounded front wobbles, then it settles and goes still. A meter at rest never moves.
+
+### Install
+
+Copy `src/components/liquid-meter/` and `tokens.css`, then `npm install motion`. It does not need the button folders.
+
+### Use
+
+```tsx
+import { LiquidMeter } from "./components/liquid-meter";
+
+<LiquidMeter label="Uploading 3 files" value={percent} completeLabel="Uploaded" />
+<LiquidMeter label="Storage" value={1.4} max={2} format={(v, m) => `${v} GB of ${m} GB`} />
+```
+
+### Props
+
+| Prop | Type | Default | |
+|---|---|---|---|
+| `value` | `number` | required | From 0 to `max`. |
+| `max` | `number` | `100` | |
+| `label` | `ReactNode` | required | Shown above the tube; also the progress bar's accessible name. |
+| `format` | `(value, max) => string` | whole percentage | Text on the right, and the spoken value. |
+| `completeLabel` | `string` | | Shown with a check when the value reaches `max`, and announced. |
+| `juice` | `0 \| 1 \| 2` | `1` | |
+| `className`, `style` | | | On the outer element. |
+
+### Juice levels
+
+| | 0 Subtle | 1 Juicy | 2 Extra |
+|---|---|---|---|
+| Flow | quick ease | smooth spring | spring with a slosh past the value |
+| Front | flat | rounded, wobbles on change | rounded, bigger wobble |
+| Moving | | | bubbles rise while it moves |
+| Complete | label + check | + soft glow | + squash |
+
+### Colour and accessibility
+
+- Juice is coral deepened with ink (≈ `#E45B3F`), so the fill keeps 3.46:1 against the frosted tube (WCAG asks 3:1 for meaningful graphics). Red stays the hold button's danger colour and grape is the squish button's. Recolour with `--cj-meter-liquid`.
+- `role="progressbar"` with `aria-valuenow`, the label as its name and the formatted text as `aria-valuetext`. Completion is announced once through a polite live region.
+- Motion only runs for about 1.4 s after a change. Reduced motion gets level 0. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
+
 ## Demo
 
 `npm run dev`, then open the page. Add `?loop` for a controls-free loop for screen recording, and `&juice=0`, `1` or `2` to pick the level.
 
 ## Next version
 
-- Liquid meter.
 - An optional typed-confirmation mode for pointer users who cannot hold.
 
 ## Licence

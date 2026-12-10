@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { MotionConfig, animate } from "motion/react";
 import { HoldButton } from "./components/hold-button";
 import { SquishButton } from "./components/squish-button";
+import { LiquidMeter } from "./components/liquid-meter";
 import type { SquishState } from "./components/squish-button";
 import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
@@ -19,15 +20,18 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const INSTALL = "npm install motion";
 const USAGE = `import { HoldButton } from "./components/hold-button";
 import { SquishButton } from "./components/squish-button";
+import { LiquidMeter } from "./components/liquid-meter";
 
-// Both accept a function that may return a promise.
+// Both buttons accept a function that may return a promise.
 <HoldButton onConfirm={() => api.deleteProject(id)} confirmedLabel="Deleted">
   Hold to delete
 </HoldButton>
 
 <SquishButton onPress={() => api.publish()} successLabel="Published">
   Publish
-</SquishButton>`;
+</SquishButton>
+
+<LiquidMeter label="Uploading 3 files" value={percent} completeLabel="Uploaded" />`;
 
 const FILES = [
   "components/hold-button/HoldButton.tsx",
@@ -41,6 +45,9 @@ const FILES = [
   "components/squish-button/SquishButton.css",
   "components/squish-button/useSquish.ts",
   "components/squish-button/index.ts",
+  "components/liquid-meter/LiquidMeter.tsx",
+  "components/liquid-meter/LiquidMeter.css",
+  "components/liquid-meter/index.ts",
 ];
 
 export default function App() {
@@ -74,6 +81,20 @@ function Demo() {
   );
 
   const [squishState, setSquishState] = useState<SquishState>("idle");
+  const [upload, setUpload] = useState(0);
+  const uploading = useRef(false);
+  const runUpload = async () => {
+    if (uploading.current) return;
+    uploading.current = true;
+    setUpload(0);
+    await sleep(400);
+    // Uneven steps, like a real upload.
+    for (const step of [8, 21, 27, 46, 58, 64, 81, 93, 100]) {
+      setUpload(step);
+      await sleep(380 + ((step * 37) % 5) * 90);
+    }
+    uploading.current = false;
+  };
   const onPublish = useCallback(
     () =>
       new Promise<void>((resolve, reject) =>
@@ -198,6 +219,34 @@ function Demo() {
                 state <code>{squishState}</code>
               </p>
             </div>
+          </div>
+        </section>
+
+        <section className="demo__section" aria-labelledby="meter">
+          <h2 id="meter">Liquid meter</h2>
+          <p className="demo__muted">
+            For progress and amounts. The juice flows to each new value, its front edge wobbles, then it
+            settles and stays still. The juice control above applies here too.
+          </p>
+          <div className="demo__card demo__card--meters">
+            <LiquidMeter
+              label="Uploading 3 files"
+              value={upload}
+              completeLabel="Uploaded"
+              juice={juice}
+            />
+            <p className="demo__meter-actions">
+              <button type="button" className="demo__link" onClick={runUpload}>
+                {upload === 0 ? "Start upload" : "Upload again"}
+              </button>
+            </p>
+            <LiquidMeter
+              label="Storage"
+              value={1.4}
+              max={2}
+              format={(v, m) => `${v} GB of ${m} GB`}
+              juice={juice}
+            />
           </div>
         </section>
 
