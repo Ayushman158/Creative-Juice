@@ -8,10 +8,14 @@ import {
   useReducedMotionConfig,
   useSpring,
   useTransform,
+  useVelocity,
 } from "motion/react";
 import type { MotionValue, Transition } from "motion/react";
 import { SPLASH_PRESETS } from "./presets";
 import type { Juice, SplashTuning } from "./presets";
+import { Slosh } from "./Slosh";
+import { kickSlosh } from "./kickSlosh";
+import type { SloshValues } from "./kickSlosh";
 import "./SplashMenu.css";
 
 /*
@@ -60,15 +64,58 @@ function angles(n: number, direction: SplashMenuProps["direction"]) {
   return Array.from({ length: n }, (_, i) => centre - span / 2 + (span / (n - 1)) * i);
 }
 
-interface Bubble {
+interface Bubble extends SloshValues {
   x: MotionValue<number>;
   y: MotionValue<number>;
 }
 
-/** A bubble's goo shape: its size follows its distance from the "+". */
-function GooBlob({ b, radius }: { b: Bubble; radius: number }) {
-  const scale = useTransform([b.x, b.y], ([x, y]: number[]) => 0.5 + 0.5 * Math.min(1, Math.hypot(x, y) / radius));
-  return <motion.span className="cj-splash__blob" style={{ x: b.x, y: b.y, scale, width: ITEM, height: ITEM, margin: -ITEM / 2 }} />;
+/**
+  A bubble's goo shape. Its size follows its distance from the "+", and
+  while it moves it stretches along its path (long and thin, same volume),
+  so it comes out deformed and rounds off as it settles.
+*/
+function GooBlob({ b, radius, angle, juiciness }: { b: Bubble; radius: number; angle: number; juiciness: number }) {
+  const vx = useVelocity(b.x);
+  const vy = useVelocity(b.y);
+  const size = useTransform([b.x, b.y], ([x, y]: number[]) => 0.5 + 0.5 * Math.min(1, Math.hypot(x, y) / radius));
+  const stretch = useTransform([vx, vy], ([a, c]: number[]) => 1 + Math.min(Math.hypot(a, c) / 900, 1) * (0.25 + 0.65 * juiciness));
+  const along = useTransform([size, stretch], ([s, k]: number[]) => s * k);
+  const across = useTransform([size, stretch], ([s, k]: number[]) => s / k);
+  return (
+    <motion.span className="cj-splash__at" style={{ x: b.x, y: b.y }}>
+      <span className="cj-splash__turn" style={{ transform: `rotate(${angle}deg)` }}>
+        <motion.span
+          className="cj-splash__blob"
+          style={{ scaleX: along, scaleY: across, width: ITEM, height: ITEM, margin: -ITEM / 2 }}
+        />
+      </span>
+    </motion.span>
+  );
+}
+
+/**
+  The neck: a strand of juice from the "+" to the bubble. Thick while the
+  bubble is close, thinning as it pulls away, gone once it breaks free.
+  Gooeyness decides how long it holds on.
+*/
+const NECK_LEN = 100;
+const NECK_H = 20;
+function Neck({ b, radius, angle, gooeyness }: { b: Bubble; radius: number; angle: number; gooeyness: number }) {
+  const breakAt = 0.45 + 0.45 * gooeyness; // fraction of the radius where it snaps
+  const thick = ITEM * (0.38 + 0.3 * gooeyness);
+  const len = useTransform([b.x, b.y], ([x, y]: number[]) => Math.hypot(x, y) / NECK_LEN);
+  const width = useTransform([b.x, b.y], ([x, y]: number[]) => {
+    const f = Math.hypot(x, y) / radius / breakAt;
+    return f >= 1 ? 0 : (thick * Math.pow(1 - f, 0.6)) / NECK_H;
+  });
+  return (
+    <span className="cj-splash__turn" style={{ transform: `rotate(${angle}deg)` }}>
+      <motion.span
+        className="cj-splash__blob cj-splash__neck"
+        style={{ width: NECK_LEN, height: NECK_H, marginTop: -NECK_H / 2, originX: 0, scaleX: len, scaleY: width }}
+      />
+    </span>
+  );
 }
 
 /** A droplet that lags behind its bubble, so the goo stretches into a strand. */
@@ -136,14 +183,26 @@ export function SplashMenu({
 
   // One set of motion values per bubble, shared by the goo and crisp layers.
   const bubbles = useMemo<Bubble[]>(
-    () => Array.from({ length: items.length }, () => ({ x: motionValue(0), y: motionValue(0) })),
+    () =>
+      Array.from({ length: items.length }, () => ({
+        x: motionValue(0),
+        y: motionValue(0),
+        tilt: motionValue(0),
+        bob: motionValue(0),
+      })),
     [items.length],
   );
   // The "+" squash, shared by its goo shape and its button.
   const tsx = useMotionValue(1);
   const tsy = useMotionValue(1);
+  // The juice inside the "+".
+  const triggerTilt = useMotionValue(0);
+  const triggerBob = useMotionValue(0);
+  const sloshSide = useRef(1);
+  const sloshing = level > 0 ? t.juiciness : 0;
 
-  const targets = angles(items.length, direction).map((a) => ({
+  const dirs = angles(items.length, direction);
+  const targets = dirs.map((a) => ({
     x: Math.cos((a * Math.PI) / 180) * radius,
     y: Math.sin((a * Math.PI) / 180) * radius,
   }));
@@ -171,32 +230,49 @@ export function SplashMenu({
   );
   const dropDone = useCallback((key: number) => setSplashes((list) => list.filter((s) => s.key !== key)), []);
 
-  // Burst out / pull back in. Time-based springs: speed sets the duration,
-  // juiciness the bounce.
+  // Burst out / pull back in, in two phases (see below).
   const first = useRef(true);
+  const runId = useRef(0);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
-    const out: Transition =
-      level === 0 && t.juiciness === 0
-        ? { duration: 0.18 / t.speed, ease: "easeOut" }
-        : { type: "spring", visualDuration: 0.42 / t.speed, bounce: 0.05 + t.juiciness * 0.4 };
-    const back: Transition =
-      level === 0 && t.juiciness === 0
-        ? { duration: 0.16 / t.speed, ease: "easeIn" }
-        : { type: "spring", visualDuration: 0.36 / t.speed, bounce: t.juiciness * 0.12 };
+    const run = ++runId.current;
+    const plain = level === 0 || (t.juiciness === 0 && t.gooeyness === 0);
     const stagger = (0.012 + t.juiciness * 0.02) / t.speed;
-    items.forEach((_, i) => {
+    const both = (b: Bubble, to: { x: number; y: number }, f: number, tr: Transition) =>
+      Promise.all([animate(b.x, to.x * f, tr), animate(b.y, to.y * f, tr)]);
+    items.forEach(async (_, i) => {
       const b = bubbles[i];
       const target = targets[i];
       const delay = open ? i * stagger : (items.length - 1 - i) * stagger * 0.6;
-      animate(b.x, open ? target.x : 0, { ...(open ? out : back), delay });
-      animate(b.y, open ? target.y : 0, { ...(open ? out : back), delay });
+      if (plain) {
+        await both(b, target, open ? 1 : 0, { duration: (open ? 0.18 : 0.16) / t.speed, ease: open ? "easeOut" : "easeIn", delay });
+        return;
+      }
+      // How far it stays stuck to the "+" before letting go.
+      const stuck = 0.25 + 0.25 * t.gooeyness;
+      if (open) {
+        // 1. Extrude: pulled out slowly while still attached…
+        await both(b, target, stuck, { duration: (0.16 + 0.12 * t.gooeyness) / t.speed, ease: [0.55, 0, 0.85, 0.4], delay });
+        if (run !== runId.current) return;
+        // The first one to break free throws the splash.
+        if (i === 0) splash(t.splashes, radius * 1.45);
+        // The juice inside each bubble sloshes as it snaps free.
+        kickSlosh(b, sloshing, 0.8, target.x < -1 ? -1 : 1);
+        // 2. …then it breaks free and springs into place.
+        await both(b, target, 1, { type: "spring", visualDuration: 0.36 / t.speed, bounce: 0.08 + t.juiciness * 0.42 });
+      } else {
+        // 1. Springs back until the neck catches it…
+        await both(b, target, stuck, { type: "spring", visualDuration: 0.24 / t.speed, bounce: 0.04, delay });
+        if (run !== runId.current) return;
+        // 2. …then it is drawn in and swallowed.
+        await both(b, target, 0, { duration: (0.12 + 0.08 * t.gooeyness) / t.speed, ease: [0.4, 0, 1, 1] });
+        // The last one swallowed spatters a little.
+        if (i === 0 && run === runId.current) splash(t.splashes / 2, radius * 0.75);
+      }
     });
-    if (open) splash(t.splashes, radius * 1.45);
-    else splash(t.splashes / 2, radius * 0.75);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
@@ -242,6 +318,8 @@ export function SplashMenu({
   };
 
   const toggle = (viaKeyboard: boolean) => {
+    sloshSide.current *= -1;
+    kickSlosh({ tilt: triggerTilt, bob: triggerBob }, sloshing, 1, sloshSide.current);
     if (open) close(false);
     else {
       setOpen(true);
@@ -315,8 +393,11 @@ export function SplashMenu({
           className="cj-splash__blob cj-splash__blob--trigger"
           style={{ width: TRIGGER, height: TRIGGER, margin: -TRIGGER / 2, scaleX: tsx, scaleY: tsy }}
         />
+        {goo && items.map((it, i) => (
+          <Neck key={`n-${it.id}`} b={bubbles[i]} radius={radius} angle={dirs[i]} gooeyness={t.gooeyness} />
+        ))}
         {items.map((it, i) => (
-          <GooBlob key={it.id} b={bubbles[i]} radius={radius} />
+          <GooBlob key={it.id} b={bubbles[i]} radius={radius} angle={dirs[i]} juiciness={goo ? t.juiciness : 0} />
         ))}
         {goo && t.juiciness > 0.15 && items.map((it, i) => <Trail key={`t-${it.id}`} b={bubbles[i]} juiciness={t.juiciness} />)}
       </div>
@@ -344,6 +425,7 @@ export function SplashMenu({
             }}
             onChoose={() => choose(it.id)}
             onHover={() => open && setActive(i)}
+            onPress={() => kickSlosh(bubbles[i], sloshing, 0.7, 1)}
           />
         ))}
       </div>
@@ -363,6 +445,7 @@ export function SplashMenu({
         onPointerUp={() => press(false)}
         onPointerLeave={() => press(false)}
       >
+        <Slosh v={{ tilt: triggerTilt, bob: triggerBob }} />
         <span className="cj-splash__gloss" aria-hidden="true" />
         <span className="cj-splash__plus" aria-hidden="true">
           <svg viewBox="0 0 24 24" width="22" height="22">
@@ -384,10 +467,11 @@ interface MenuItemProps {
   setRef: (el: HTMLButtonElement | null) => void;
   onChoose: () => void;
   onHover: () => void;
+  onPress: () => void;
 }
 
 /** The crisp button for a bubble: grows and shows its icon as it moves out. */
-function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoose, onHover }: MenuItemProps) {
+function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoose, onHover, onPress }: MenuItemProps) {
   const dist = useTransform([b.x, b.y], ([x, y]: number[]) => Math.min(1, Math.hypot(x, y) / radius));
   const scale = useTransform(dist, (d) => 0.5 + 0.5 * d);
   const iconOpacity = useTransform(dist, [0.35, 0.8], [0, 1]);
@@ -405,7 +489,11 @@ function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoo
         onClick={onChoose}
         onPointerEnter={onHover}
         onFocus={onHover}
+        onPointerDown={onPress}
       >
+        <motion.span className="cj-splash__fade" style={{ opacity: iconOpacity }} aria-hidden="true">
+          <Slosh v={b} />
+        </motion.span>
         <motion.span className="cj-splash__gloss" style={{ opacity: iconOpacity }} aria-hidden="true" />
         <motion.span className="cj-splash__icon" style={{ opacity: iconOpacity }} aria-hidden="true">
           {item.icon}

@@ -42,6 +42,21 @@
   background: radial-gradient(circle at 50% 30%, var(--_top), var(--_liquid) 55%, var(--_deep));
 }
 
+/* Positioning wrappers: move, then turn to face the bubble's direction,
+   so its stretch runs along its path. */
+.cj-splash__at,
+.cj-splash__turn {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+}
+.cj-splash__neck {
+  border-radius: 999px;
+  background: var(--_liquid);
+}
+
 /* Soft light from the juice onto the page. */
 .cj-splash__blob--trigger {
   box-shadow: 0 10px 22px -8px color-mix(in srgb, var(--_liquid) 70%, transparent);
@@ -115,6 +130,45 @@
 .cj-splash__trigger:focus-visible {
   outline: 3px solid var(--cj-ink, #9f2433);
   outline-offset: 3px;
+}
+
+/* The juice inside: the bubble is full, so its movement shows as light and
+   depth shifting through the juice (Slosh.tsx). Soft edges, no lines. */
+.cj-splash__fade,
+.cj-splash__inside {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+}
+.cj-splash__inside {
+  overflow: hidden;
+}
+.cj-splash__glow,
+.cj-splash__deep {
+  position: absolute;
+  border-radius: 50%;
+}
+/* Light coming through the juice, low in the bubble. */
+.cj-splash__glow {
+  left: 12%;
+  right: 12%;
+  top: 34%;
+  bottom: -10%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--_liquid) 45%, #fff) 0%, transparent 100%);
+  opacity: 0.65;
+}
+/* Deeper juice, high in the bubble, swinging the other way. */
+.cj-splash__deep {
+  left: -6%;
+  right: -6%;
+  top: -30%;
+  bottom: 40%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--_deep) 80%, black) 0%, transparent 100%);
+  opacity: 0.35;
+}
+.cj-splash[data-juice="0"] .cj-splash__inside {
+  display: none;
 }
 
 /* Frosted gloss: a soft top light and a thin rim, like the buttons. */

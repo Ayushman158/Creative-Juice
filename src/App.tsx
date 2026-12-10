@@ -72,6 +72,9 @@ const FILES = [
   "components/liquid-meter/index.ts",
   "components/splash-menu/SplashMenu.tsx",
   "components/splash-menu/SplashMenu.css",
+  "components/splash-menu/Slosh.tsx",
+  "components/splash-menu/kickSlosh.ts",
+  "components/splash-menu/presets.ts",
   "components/splash-menu/index.ts",
 ];
 

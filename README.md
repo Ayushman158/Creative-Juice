@@ -268,7 +268,7 @@ For a few quick actions, like a "create" button. A grape-juice bubble with a "+"
 
 ### Install
 
-Copy `src/components/splash-menu/` (`SplashMenu.tsx`, `SplashMenu.css`, `presets.ts`, `index.ts`) and `tokens.css`, then `npm install motion`. It does not need the other folders, or DialKit.
+Copy `src/components/splash-menu/` (`SplashMenu.tsx`, `SplashMenu.css`, `Slosh.tsx`, `kickSlosh.ts`, `presets.ts`, `index.ts`) and `tokens.css`, then `npm install motion`. It does not need the other folders, or DialKit.
 
 ### Use
 
@@ -304,6 +304,8 @@ import { SplashMenu } from "./components/splash-menu";
 | Burst | quick scale, no goo | goo, springy burst with overshoot | goo, bouncier burst, droplet trails |
 | Press | | squish | squash and stretch |
 | Close | quick | bubbles merge back | merge, droplets pulled back in |
+
+Bubbles come out attached: each one extrudes from the "+" on a neck of juice, stretched along its path, then pinches off, springs into place and rounds up. Closing runs in reverse: it springs back until the neck catches it, then gets drawn in and swallowed. The juice inside each bubble moves when it's pressed or snaps free (light and depth swirl through it, then settle). Gooeyness sets how thick the neck is and how long it holds on; juiciness sets the stretch, bounce and slosh.
 
 Presets (`SPLASH_PRESETS` in `presets.ts`): Subtle `{ speed 1.6, gooeyness 0, juiciness 0, splashes 0 }`, Juicy `{ 1, 0.55, 0.45, 6 }`, Extra `{ 0.9, 0.75, 0.85, 11 }`. Droplets splash out around the burst when it opens, and a smaller spatter when it merges back.
 
