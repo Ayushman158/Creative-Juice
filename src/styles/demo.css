@@ -358,3 +358,22 @@
   margin-top: -6px;
   font-size: 15px;
 }
+
+.demo__card--splash {
+  margin-top: 20px;
+  display: grid;
+  gap: 8px;
+}
+
+.demo__splash-result {
+  font-size: 15px;
+  color: var(--cj-ink-soft);
+}
+
+/* Room above the button for the bubbles to burst into. */
+.demo__splash-stage {
+  display: grid;
+  place-items: end center;
+  height: 190px;
+  padding-bottom: 28px;
+}

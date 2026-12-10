@@ -4,7 +4,7 @@ Squeeze more life into the interface.
 
 Creative Juice is an open-source set of React components for product UI states: the moments an app has to tell someone that something is happening, worked, or needs care. Copy the files in, like shadcn/ui. Every component does a real interface job and feels physical while doing it.
 
-Components: **Hold to Confirm**, **Squish button** and **Liquid meter**.
+Components: **Hold to Confirm**, **Squish button**, **Liquid meter** and **Splash menu**.
 
 Source: [github.com/Ayushman158/Creative-Juice](https://github.com/Ayushman158/Creative-Juice)
 
@@ -261,6 +261,56 @@ The fill runs at about a fifth of the tube per second (`FLOW_SPEED`), so typical
 - The juice against the pale tube is about 2.2:1, below the 3:1 WCAG asks for graphics that carry meaning on their own. The value is always shown as text next to the bar, so nothing depends on the colour alone. If you hide the text, use a deeper `--cj-meter-liquid` (for example `#E85A0C`, 3.4:1).
 - `role="progressbar"` with `aria-valuenow`, the label as its name and the formatted text as `aria-valuetext`. Completion is announced once through a polite live region.
 - Reduced motion gets level 0: a flat, still top with no simulation. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
+
+## Splash menu
+
+For a few quick actions, like a "create" button. A grape-juice bubble with a "+" bursts into action bubbles that stretch and pinch off like liquid, and merge back into one when it closes. Inspired by Divyansh's ([@wtfdivyansh](https://x.com/wtfdivyansh)) Liquid Menu, in our juice style: frosted gloss on every bubble, a jelly squish when you press the "+", springy bursts, and at Extra, droplets that trail each bubble and stretch the goo into strands.
+
+### Install
+
+Copy `src/components/splash-menu/` and `tokens.css`, then `npm install motion`. It does not need the other folders.
+
+### Use
+
+```tsx
+import { SplashMenu } from "./components/splash-menu";
+
+<SplashMenu
+  label="Create"
+  items={[
+    { id: "note", label: "Note", icon: <PencilIcon /> },
+    { id: "photo", label: "Photo", icon: <CameraIcon /> },
+  ]}
+  onSelect={(id) => create(id)}
+/>
+```
+
+### Props
+
+| Prop | Type | Default | |
+|---|---|---|---|
+| `items` | `{ id, label, icon }[]` | required | `label` is the accessible name and the pop-up label. |
+| `onSelect` | `(id) => void` | required | The menu closes and focus returns to the "+". |
+| `label` | `string` | `"Open menu"` | Accessible name of the "+". |
+| `direction` | `"up" \| "down" \| "around"` | `"up"` | A fan above or below, or a full circle. |
+| `radius` | `number` | `80` | px from the "+" to each bubble. |
+| `juice` | `0 \| 1 \| 2` | `1` | |
+
+### Juice levels
+
+| | 0 Subtle | 1 Juicy | 2 Extra |
+|---|---|---|---|
+| Burst | quick scale, no goo | goo, springy burst with overshoot | goo, bouncier burst, droplet trails |
+| Press | | squish | squash and stretch |
+| Close | quick | bubbles merge back | merge, droplets pulled back in |
+
+### How it's built
+
+Two layers share the same Motion values: a goo layer of plain juice circles under a small SVG filter (blur, then a sharp alpha threshold), and a crisp layer with the real buttons, gloss, icons and labels, which is never blurred. The filter only covers the small burst area. Bubbles move with transforms only.
+
+### Accessibility
+
+A menu button: `aria-haspopup="menu"`, `aria-expanded`, and a `role="menu"` of `menuitem` buttons. Enter, Space or the arrow keys open it and focus an item; arrow keys, Home and End move; Escape closes and returns focus to the "+"; Tab or a click outside closes. When closed the menu is `inert`. Reduced motion gets level 0 with no filter. Recolour with `--cj-menu-liquid` (default grape).
 
 ## Demo
 

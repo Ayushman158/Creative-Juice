@@ -3,6 +3,7 @@ import { MotionConfig, animate } from "motion/react";
 import { HoldButton } from "./components/hold-button";
 import { SquishButton } from "./components/squish-button";
 import { LiquidMeter } from "./components/liquid-meter";
+import { SplashMenu } from "./components/splash-menu";
 import type { SquishState } from "./components/squish-button";
 import type { HoldState, Juice } from "./components/hold-button";
 import "./styles/demo.css";
@@ -21,6 +22,7 @@ const INSTALL = "npm install motion";
 const USAGE = `import { HoldButton } from "./components/hold-button";
 import { SquishButton } from "./components/squish-button";
 import { LiquidMeter } from "./components/liquid-meter";
+import { SplashMenu } from "./components/splash-menu";
 
 // Both buttons accept a function that may return a promise.
 <HoldButton onConfirm={() => api.deleteProject(id)} confirmedLabel="Deleted">
@@ -31,7 +33,21 @@ import { LiquidMeter } from "./components/liquid-meter";
   Publish
 </SquishButton>
 
-<LiquidMeter label="Uploading 3 files" value={percent} completeLabel="Uploaded" />`;
+<LiquidMeter label="Uploading 3 files" value={percent} completeLabel="Uploaded" />
+
+<SplashMenu label="Create" items={[{ id: "note", label: "Note", icon: <PencilIcon /> }]} onSelect={create} />`;
+
+const icon = (d: string) => (
+  <svg viewBox="0 0 24 24" width="20" height="20">
+    <path d={d} />
+  </svg>
+);
+
+const SPLASH_ITEMS = [
+  { id: "note", label: "Note", icon: icon("M4 20h4L19 9l-4-4L4 16v4ZM14 6l4 4") },
+  { id: "photo", label: "Photo", icon: icon("M4 8h3l2-3h6l2 3h3v11H4V8Zm8 9a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z") },
+  { id: "voice", label: "Voice", icon: icon("M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3ZM6 11a6 6 0 0 0 12 0M12 17v4") },
+];
 
 const FILES = [
   "components/hold-button/HoldButton.tsx",
@@ -49,6 +65,9 @@ const FILES = [
   "components/liquid-meter/LiquidMeter.css",
   "components/liquid-meter/surface.ts",
   "components/liquid-meter/index.ts",
+  "components/splash-menu/SplashMenu.tsx",
+  "components/splash-menu/SplashMenu.css",
+  "components/splash-menu/index.ts",
 ];
 
 export default function App() {
@@ -82,6 +101,7 @@ function Demo() {
   );
 
   const [squishState, setSquishState] = useState<SquishState>("idle");
+  const [picked, setPicked] = useState<string | null>(null);
   const [upload, setUpload] = useState(0);
   const uploading = useRef(false);
   const runUpload = async () => {
@@ -249,6 +269,28 @@ function Demo() {
               format={(v, m) => `${v} GB of ${m} GB`}
               juice={juice}
             />
+          </div>
+        </section>
+
+        <section className="demo__section" aria-labelledby="splash">
+          <h2 id="splash">Splash menu</h2>
+          <p className="demo__muted">
+            For a few quick actions. The juice bubble bursts into action bubbles that stretch and pinch off
+            like liquid, and merge back when it closes. Inspired by Divyansh's Liquid Menu. The juice
+            control above applies here too.
+          </p>
+          <div className="demo__card demo__card--splash">
+            <p className="demo__splash-result" aria-live="polite">
+              {picked ? `Picked: ${picked}` : "Nothing picked yet"}
+            </p>
+            <div className="demo__splash-stage">
+              <SplashMenu
+                juice={juice}
+                label="Create"
+                items={SPLASH_ITEMS}
+                onSelect={(id) => setPicked(SPLASH_ITEMS.find((i) => i.id === id)?.label ?? id)}
+              />
+            </div>
           </div>
         </section>
 
