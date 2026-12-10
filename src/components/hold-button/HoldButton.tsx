@@ -38,7 +38,8 @@ export interface HoldButtonProps
   holdDuration?: number;
   juice?: Juice;
   disabled?: boolean;
-  /** ms to return to idle after confirm. null = stay confirmed. */
+  /** ms to return to idle after confirm. null (default) = stay on the confirmed
+      label, so a finished delete never looks deletable again. */
   resetAfter?: number | null;
   /** Keyboard users can also confirm with two presses. */
   twoPressFallback?: boolean;
@@ -67,7 +68,7 @@ export function HoldButton({
   holdDuration = 1200,
   juice = 1,
   disabled = false,
-  resetAfter = 1800,
+  resetAfter = null,
   twoPressFallback = true,
   onStateChange,
   className,
@@ -105,7 +106,8 @@ export function HoldButton({
     if (liveRef.current) liveRef.current.textContent = text;
   };
 
-  // Press, release and confirm motion. Only transforms, only from level 1.
+  // Press and release motion. Only transforms, only from level 1.
+  // Confirming is calm on purpose: a destructive action is not celebrated.
   useEffect(() => {
     const el = scope.current;
     const from = prev.current;
@@ -122,12 +124,6 @@ export function HoldButton({
     if (!el || !cfg.press) return;
     if (state === "holding") {
       animate(el, cfg.press, cfg.pressSpring);
-    } else if (state === "confirmed" && cfg.confirm === "wobble") {
-      animate(
-        el,
-        { scaleX: [null, 1.09, 0.95, 1.035, 0.99, 1], scaleY: [null, 0.91, 1.05, 0.97, 1.01, 1] },
-        { duration: 0.7, ease: "easeOut" },
-      );
     } else if (from === "holding" || from === "armed") {
       animate(el, { scaleX: 1, scaleY: 1 }, cfg.releaseSpring);
     }
@@ -211,9 +207,6 @@ export function HoldButton({
       <span className="cj-hold-glow" aria-hidden="true" />
       {level > 0 && (
         <motion.span className="cj-hold-cast" aria-hidden="true" style={{ opacity: progress }} />
-      )}
-      {cfg.confirm === "pulse" && state === "confirmed" && (
-        <span className="cj-hold-pulse" aria-hidden="true" />
       )}
       <button
         {...rest}

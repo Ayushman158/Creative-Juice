@@ -24,8 +24,9 @@ export interface UseSquishOptions {
   disabled: boolean;
 }
 
-/** Juice level at rest: a quarter full, below the label. */
-export const REST_LEVEL = 0.22;
+/** Juice level at rest: nearly full, so it reads as a solid primary button.
+    The headroom at the top keeps the wave and the slosh visible. */
+export const REST_LEVEL = 0.84;
 export const FAIL_HOLD = 2400;
 
 function isThenable(value: unknown): value is PromiseLike<unknown> {
@@ -106,7 +107,9 @@ export function useSquish(options: UseSquishOptions): UseSquish {
       if (!mounted.current) return;
       setFailMessage(error instanceof Error && error.message.trim() !== "" ? error.message : null);
       setState("failed");
-      level(0, 0.45);
+      // The juice stays (it turns dark via the failed tone) so the failure
+      // is visible for as long as the message shows.
+      level(REST_LEVEL, 0.3);
       later(() => stateRef.current === "failed" && backToIdle(), FAIL_HOLD);
     },
     [backToIdle, later, level, setState],

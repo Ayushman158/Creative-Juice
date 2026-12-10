@@ -1,7 +1,7 @@
 import { memo, useMemo } from "react";
 import type { CSSProperties, ReactNode } from "react";
 import { motion, useTransform } from "motion/react";
-import type { MotionValue } from "motion/react";
+import type { MotionStyle, MotionValue } from "motion/react";
 import { JUICE, WAVE_BAND } from "./juice";
 import type { Juice } from "./juice";
 import type { HoldState } from "./useHold";
@@ -89,7 +89,11 @@ export function Liquid({ progress, juice, state, labelCopy, shine, tilt }: Liqui
   const amp = level.waveAmp;
 
   return (
-    <span className="cj-liquid" aria-hidden="true">
+    <motion.span
+      className="cj-liquid"
+      aria-hidden="true"
+      style={{ "--cj-fill": progress } as unknown as MotionStyle}
+    >
       <motion.span className="cj-liquid__tank" style={{ y }}>
         <motion.span className="cj-liquid__slosh" style={tilt ? { rotate: tilt } : undefined}>
           <Skin amp={amp} period={level.wavePeriod} tone="juice" />
@@ -108,7 +112,7 @@ export function Liquid({ progress, juice, state, labelCopy, shine, tilt }: Liqui
                   {
                     // Keep bubbles out of the label's middle band.
                     "--x": `${i % 2 === 0 ? 5 + ((i * 7) % 17) : 78 + ((i * 5) % 17)}%`,
-                    "--s": `${4 + ((i * 3) % 4)}px`,
+                    "--s": `${6 + ((i * 3) % 4)}px`,
                     "--d": `${(i * 0.29).toFixed(2)}s`,
                     "--t": `${1.3 + ((i * 7) % 5) * 0.12}s`,
                   } as CSSProperties
@@ -125,7 +129,7 @@ export function Liquid({ progress, juice, state, labelCopy, shine, tilt }: Liqui
           </span>
         )}
       </motion.span>
-    </span>
+    </motion.span>
   );
 }
 

@@ -61,7 +61,7 @@ If `onConfirm` returns a promise, the button stays full and shows "Working…" u
 | `holdDuration` | `number` | `1200` | ms. |
 | `juice` | `0 \| 1 \| 2` | `1` | Subtle, juicy, extra. See below. |
 | `disabled` | `boolean` | `false` | |
-| `resetAfter` | `number \| null` | `1800` | ms to return to idle after confirming. `null` stays confirmed. |
+| `resetAfter` | `number \| null` | `null` | Stays on the confirmed label by default, so a finished delete never looks deletable again. Pass ms to return to idle. |
 | `twoPressFallback` | `boolean` | `true` | Keyboard users can confirm with two presses. |
 | `onStateChange` | `(state) => void` | | Called on every state change. |
 
@@ -91,9 +91,13 @@ One prop sets the whole feel. All values live in `juice.ts`.
 | Fill | flat, linear | gently waving surface | larger wave |
 | Press | no scale | scales to 0.97, spring | squash and stretch, volume preserved |
 | Release early | quick drain | quick spring drain | quick spring drain with a slosh |
-| Confirm | label + check | label + check slides in, soft pulse | label + check, wobble, droplets |
+| Confirm | label + check | label + check slides in | label + check slides in |
 | Surface | flat | highlight + inner shadow | highlight, inner shadow, grain, glow |
 | Tap hint | text | text | text + shake |
+
+### Calm on purpose
+
+Confirming a delete is not celebrated: at every level it is the label and a check, with no pulse, wobble or bubbles, and the button stays on "Deleted". The playfulness lives in the hold, where it builds intent.
 
 ### Recolour
 
@@ -134,7 +138,7 @@ Label contrast was measured on the rendered pixels behind the text, in every sta
 | `--cj-ink` | `#9F2433` | page text, focus ring | 7.17:1 on cream |
 | `--cj-ink-soft` | 85% ink in cream ≈ `#AD444F` | secondary text | 5.4:1 on cream (78% failed at 4.4) |
 | `--cj-coral` | `#FF7043` | glow inside the juice, wave rim | not used for text |
-| `--cj-grape` | `#793BE8` | "Extra" accents | white 5.83:1 |
+| `--cj-grape` | `#793BE8` | squish button juice, "Extra" accents | white 5.83:1 |
 | `--cj-error` | 72% ink in black ≈ `#721A25` | failed liquid: goes dark and flat | white 11:1 |
 | `--cj-raspberry`, `--cj-green` | `#DB285C`, `#8FCB65` | kept as brand tokens, not used by the button | |
 
@@ -155,11 +159,13 @@ Current Chrome, Edge, Safari and Firefox (2023 onward). The CSS uses `color-mix(
 
 ## Squish button
 
-For everyday actions: publish, save, send. It squishes when you press it, the juice sloshes when you let go, and if the action is async it shows it working, then done or failed. At rest it holds a little juice, below the label.
+For everyday actions: publish, save, send. It squishes when you press it, the juice sloshes when you let go, and if the action is async it shows it working, then done or failed. At rest it is nearly full of grape juice, so it reads as a solid primary button, while the empty, frosted hold button reads as "hold to fill". Red stays the hold button's danger colour.
 
 ### Install
 
 Copy `src/components/squish-button/` **and** `src/components/hold-button/` (it reuses the shell, liquid and label styles), plus `tokens.css`. Then `npm install motion`.
+
+Recolour it with `--cj-squish-liquid` (default `--cj-grape`).
 
 ### Use
 
@@ -201,7 +207,7 @@ idle → idle                         onPress returned nothing: just the squish
 | Release | none | springs back, juice sloshes | bouncy spring, bigger slosh |
 | Working | label | juice rocks gently | juice rocks more |
 | Success | fills, label + check | + soft pulse | + wobble, droplets |
-| Failure | drains, message | + shake | + shake |
+| Failure | juice turns dark and stays while the message shows | + shake | + shake |
 
 ### Accessibility
 

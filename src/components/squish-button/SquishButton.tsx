@@ -174,7 +174,7 @@ export function SquishButton({
   const busy = state !== "idle";
 
   return (
-    <span className="cj-hold-wrap" data-state={state} data-juice={level} data-glow={cfg.glow || undefined}>
+    <span className="cj-hold-wrap cj-squish-wrap" data-state={state} data-juice={level} data-glow={cfg.glow || undefined}>
       <span className="cj-hold-glow" aria-hidden="true" />
       {level > 0 && <motion.span className="cj-hold-cast" aria-hidden="true" style={{ opacity: progress }} />}
       {cfg.confirm === "pulse" && state === "confirmed" && <span className="cj-hold-pulse" aria-hidden="true" />}

@@ -304,6 +304,15 @@
   background: color-mix(in srgb, var(--cj-ink) 16%, #0a0405);
 }
 
+/* On dark, light from the juice can spread: that is where the glow shines. */
+.loop--dark .cj-hold-cast {
+  inset: 18px 18px 6px;
+  box-shadow: 0 20px 28px -6px color-mix(in srgb, var(--cj-liquid, #e7000b) 55%, transparent);
+}
+.loop--dark .cj-hold-glow {
+  box-shadow: 0 10px 26px -10px color-mix(in srgb, var(--cj-liquid, #e7000b) 45%, transparent);
+}
+
 .loop__stage {
   position: relative;
   display: grid;

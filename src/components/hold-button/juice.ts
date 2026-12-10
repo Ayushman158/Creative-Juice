@@ -71,7 +71,7 @@ export const JUICE: Record<Juice, JuiceLevel> = {
     gloss: true,
     grain: true,
     glow: true,
-    droplets: 6,
+    droplets: 4,
     shake: true,
     sheen: true,
   },

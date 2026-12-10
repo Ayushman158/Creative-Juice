@@ -1,5 +1,12 @@
 /* Squish button. Builds on HoldButton.css (shell, liquid, labels). */
 
+/* Its own juice: grape by default, so red stays the hold button's
+   "danger" colour. Recolour with --cj-squish-liquid. */
+.cj-squish-wrap {
+  --cj-liquid: var(--cj-squish-liquid, var(--cj-grape, #793be8));
+  --cj-liquid-accent: color-mix(in srgb, var(--cj-grape, #793be8) 55%, var(--cj-raspberry, #db285c));
+}
+
 .cj-squish {
   min-width: 180px;
   transform-origin: 50% 70%;
