@@ -19,14 +19,15 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const INSTALL = "npm install motion";
 const USAGE = `import { HoldButton } from "./components/hold-button";
 import { SquishButton } from "./components/squish-button";
-import type { SquishState } from "./components/squish-button";
 
-<HoldButton
-  onConfirm={() => api.deleteProject(id)} // may return a promise
-  confirmedLabel="Deleted"
->
+// Both accept a function that may return a promise.
+<HoldButton onConfirm={() => api.deleteProject(id)} confirmedLabel="Deleted">
   Hold to delete
-</HoldButton>`;
+</HoldButton>
+
+<SquishButton onPress={() => api.publish()} successLabel="Published">
+  Publish
+</SquishButton>`;
 
 const FILES = [
   "components/hold-button/HoldButton.tsx",
@@ -36,7 +37,7 @@ const FILES = [
   "components/hold-button/juice.ts",
   "components/hold-button/index.ts",
   "styles/tokens.css",
-  "components/squish-button/SquishButton.tsx  (needs hold-button)",
+  "components/squish-button/SquishButton.tsx",
   "components/squish-button/SquishButton.css",
   "components/squish-button/useSquish.ts",
   "components/squish-button/index.ts",
