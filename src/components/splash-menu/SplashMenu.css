@@ -219,7 +219,7 @@
 
 /* "+" turns into "×" when open. */
 .cj-splash__plus {
-  transition: transform 260ms cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform 180ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 .cj-splash[data-open] .cj-splash__plus {
   transform: rotate(45deg);
@@ -244,8 +244,8 @@
   opacity: 0;
   transform: translateY(-3px);
   transition:
-    opacity 140ms ease-out,
-    transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
+    opacity 120ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
   pointer-events: none;
 }
 .cj-splash__label[data-on] {

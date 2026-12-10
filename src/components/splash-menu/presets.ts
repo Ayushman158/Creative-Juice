@@ -17,5 +17,5 @@ export interface SplashTuning {
 export const SPLASH_PRESETS: Record<Juice, SplashTuning> = {
   0: { speed: 1.6, gooeyness: 0, juiciness: 0, splashes: 0 },
   1: { speed: 1.05, gooeyness: 0.6, juiciness: 0.5, splashes: 7 },
-  2: { speed: 0.92, gooeyness: 0.8, juiciness: 0.85, splashes: 10 },
+  2: { speed: 1, gooeyness: 0.8, juiciness: 0.85, splashes: 10 },
 };

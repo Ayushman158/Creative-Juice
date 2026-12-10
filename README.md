@@ -307,7 +307,11 @@ import { SplashMenu } from "./components/splash-menu";
 
 Bubbles come out attached: each one extrudes from the "+" on a neck of juice, stretched along its path, then pinches off, springs into place and rounds up. Closing runs in reverse: it springs back until the neck catches it, then gets drawn in and swallowed. The juice inside each bubble moves when it's pressed or snaps free (light and depth swirl through it, then settle). Gooeyness sets how thick the neck is and how long it holds on; juiciness sets the stretch, bounce and slosh.
 
-Presets (`SPLASH_PRESETS` in `presets.ts`): Subtle `{ speed 1.6, gooeyness 0, juiciness 0, splashes 0 }`, Juicy `{ 1.05, 0.6, 0.5, 7 }`, Extra `{ 0.92, 0.8, 0.85, 10 }`. Droplets splash out around the burst when it opens, and a smaller spatter when it merges back.
+Presets (`SPLASH_PRESETS` in `presets.ts`): Subtle `{ speed 1.6, gooeyness 0, juiciness 0, splashes 0 }`, Juicy `{ 1.05, 0.6, 0.5, 7 }`, Extra `{ 1, 0.8, 0.85, 10 }`. Droplets splash out around the burst when it opens, and a smaller spatter when it merges back.
+
+### Timing
+
+Follows Emil Kowalski's animation rules: it opens in under 300 ms (Juicy 274 ms, Extra 290 ms, measured until every bubble is within 1 px of its spot) and closes faster than it opens (about 130–150 ms). Every curve is a strong ease-out (`cubic-bezier(0.23, 1, 0.32, 1)`), never ease-in; the snap's bounce is capped at 0.2; the press lands in about 100–160 ms; bubbles leave 30 ms, then 18 ms apart. Opening or closing it with the keyboard (Enter, Space, the arrow keys, Escape, Tab) has no animation at all.
 
 ### Tuning it live
 

@@ -55,6 +55,10 @@ export interface SplashMenuProps {
 
 const ITEM = 46; // item bubble, px
 const TRIGGER = 56;
+/** Strong ease-out (Emil): starts fast, so the UI answers immediately. Never ease-in. */
+const EASE_OUT = [0.23, 1, 0.32, 1] as const;
+/** Delay before each bubble leaves, s: short and not quite even. */
+const stagger = (i: number) => (i === 0 ? 0 : 0.03 + (i - 1) * 0.018);
 /** Goo shape padding per px of blur (measured: juice edge meets the rim). */
 const PAD_PER_BLUR = 0.42;
 
@@ -82,7 +86,7 @@ function GooBlob({ b, radius, angle, juiciness, pad }: { b: Bubble; radius: numb
   // exactly round instead of keeping the last frame's stretch.
   const raw = useMotionValue(1);
   // Critically damped: back to exactly round, without a lingering wobble.
-  const stretch = useSpring(raw, { stiffness: 320, damping: 34 });
+  const stretch = useSpring(raw, { stiffness: 500, damping: 45 });
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onMove = () => {
     const v = Math.hypot(b.x.getVelocity(), b.y.getVelocity());
@@ -142,7 +146,7 @@ function Neck({ b, radius, angle, gooeyness }: { b: Bubble; radius: number; angl
 */
 function Trail({ b, juiciness }: { b: Bubble; juiciness: number }) {
   // Close to critically damped: it trails, but never bounces around the bubble.
-  const spring = { stiffness: 260 - juiciness * 80, damping: 26 + (1 - juiciness) * 6 };
+  const spring = { stiffness: 420 - juiciness * 120, damping: 34 + (1 - juiciness) * 6 };
   const x = useSpring(b.x, spring);
   const y = useSpring(b.y, spring);
   const full = ITEM * (0.3 + 0.18 * juiciness);
@@ -248,7 +252,7 @@ export function SplashMenu({
           dx: Math.cos(a) * d,
           dy: Math.sin(a) * d,
           size: 3.5 + Math.random() * 4.5 * (0.5 + t.juiciness),
-          duration: (0.5 + Math.random() * 0.25) / Math.sqrt(t.speed),
+          duration: (0.32 + Math.random() * 0.16) / Math.sqrt(t.speed),
         };
       });
       setSplashes((list) => [...list, ...fresh]);
@@ -260,42 +264,55 @@ export function SplashMenu({
   // Burst out / pull back in, in two phases (see below).
   const first = useRef(true);
   const runId = useRef(0);
+  const viaKeys = useRef(false);
   useEffect(() => {
     if (first.current) {
       first.current = false;
       return;
     }
     const run = ++runId.current;
+    // Keyboard-initiated: no animation, the menu is simply there (or gone).
+    if (viaKeys.current) {
+      viaKeys.current = false;
+      items.forEach((_, i) => {
+        bubbles[i].x.stop();
+        bubbles[i].y.stop();
+        bubbles[i].x.set(open ? targets[i].x : 0);
+        bubbles[i].y.set(open ? targets[i].y : 0);
+      });
+      return;
+    }
     const plain = level === 0 || (t.juiciness === 0 && t.gooeyness === 0);
-    const stagger = (0.016 + t.juiciness * 0.016) / t.speed;
     const both = (b: Bubble, to: { x: number; y: number }, f: number, tr: Transition) =>
       Promise.all([animate(b.x, to.x * f, tr), animate(b.y, to.y * f, tr)]);
+    // Opening ≈ 250 ms, closing ≈ 180 ms: the exit is always the faster one.
     items.forEach(async (_, i) => {
       const b = bubbles[i];
       const target = targets[i];
-      const delay = open ? i * stagger : (items.length - 1 - i) * stagger * 0.6;
+      const delay = (open ? stagger(i) : stagger(items.length - 1 - i) * 0.5) / t.speed;
       if (plain) {
-        await both(b, target, open ? 1 : 0, { duration: (open ? 0.18 : 0.16) / t.speed, ease: open ? "easeOut" : "easeIn", delay });
+        await both(b, target, open ? 1 : 0, { duration: (open ? 0.16 : 0.12) / t.speed, ease: EASE_OUT, delay });
         return;
       }
       // How far it stays stuck to the "+" before letting go.
       const stuck = 0.25 + 0.25 * t.gooeyness;
       if (open) {
         // 1. Extrude: pulled out slowly while still attached…
-        await both(b, target, stuck, { duration: (0.12 + 0.1 * t.gooeyness) / t.speed, ease: [0.6, 0, 0.9, 0.5], delay });
+        await both(b, target, stuck, { duration: (0.07 + 0.05 * t.gooeyness) / t.speed, ease: EASE_OUT, delay });
         if (run !== runId.current) return;
         // The first one to break free throws the splash.
         if (i === 0) splash(t.splashes, radius * 1.45);
         // The juice inside each bubble sloshes as it snaps free.
         kickSlosh(b, sloshing, 0.8, target.x < -1 ? -1 : 1);
         // 2. …then it breaks free and springs into place.
-        await both(b, target, 1, { type: "spring", visualDuration: 0.34 / t.speed, bounce: 0.1 + t.juiciness * 0.36 });
+        // Bounce stays subtle: 0.1 to 0.3.
+        await both(b, target, 1, { type: "spring", visualDuration: 0.17 / t.speed, bounce: Math.min(0.2, 0.08 + t.juiciness * 0.14) });
       } else {
         // 1. Springs back until the neck catches it…
-        await both(b, target, stuck, { type: "spring", visualDuration: 0.22 / t.speed, bounce: 0.04, delay });
+        await both(b, target, stuck, { duration: 0.08 / t.speed, ease: EASE_OUT, delay });
         if (run !== runId.current) return;
         // 2. …then it is drawn in and swallowed.
-        await both(b, target, 0, { duration: (0.1 + 0.07 * t.gooeyness) / t.speed, ease: [0.4, 0, 1, 1] });
+        await both(b, target, 0, { duration: (0.05 + 0.03 * t.gooeyness) / t.speed, ease: EASE_OUT });
         // The last one swallowed spatters a little.
         if (i === 0 && run === runId.current) splash(t.splashes / 2, radius * 0.75);
       }
@@ -313,7 +330,8 @@ export function SplashMenu({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [radius, direction]);
 
-  const close = useCallback((returnFocus: boolean) => {
+  const close = useCallback((returnFocus: boolean, keyboard = false) => {
+    viaKeys.current = keyboard;
     setOpen(false);
     setActive(null);
     setHovered(null);
@@ -338,18 +356,22 @@ export function SplashMenu({
   const press = (down: boolean) => {
     if (t.juiciness <= 0) return;
     const j = t.juiciness;
+    // Press feedback lands in ~100–160 ms; the release springs back a touch.
     const tr: Transition = down
-      ? { type: "spring", stiffness: 600, damping: 22 }
-      : { type: "spring", stiffness: 420, damping: 22 - j * 13 };
+      ? { type: "spring", stiffness: 800, damping: 36 }
+      : { type: "spring", stiffness: 600, damping: 26 - j * 10 };
     animate(tsx, down ? 1 + 0.12 * j : 1, tr);
     animate(tsy, down ? 1 - 0.16 * j : 1, tr);
   };
 
   const toggle = (viaKeyboard: boolean) => {
-    sloshSide.current *= -1;
-    kickSlosh({ tilt: triggerTilt, bob: triggerBob }, sloshing, 1, sloshSide.current);
-    if (open) close(false);
+    if (!viaKeyboard) {
+      sloshSide.current *= -1;
+      kickSlosh({ tilt: triggerTilt, bob: triggerBob }, sloshing, 1, sloshSide.current);
+    }
+    if (open) close(false, viaKeyboard);
     else {
+      viaKeys.current = viaKeyboard;
       setOpen(true);
       setActive(viaKeyboard ? 0 : null);
     }
@@ -358,11 +380,12 @@ export function SplashMenu({
   const onTriggerKey = (e: KeyboardEvent<HTMLButtonElement>) => {
     if (e.key === "ArrowUp" || e.key === "ArrowDown") {
       e.preventDefault();
+      if (!open) viaKeys.current = true;
       setOpen(true);
       setActive(e.key === "ArrowUp" ? items.length - 1 : 0);
     } else if (e.key === "Escape" && open) {
       e.preventDefault();
-      close(true);
+      close(true, true);
     }
   };
 
@@ -383,9 +406,9 @@ export function SplashMenu({
       setActive(n - 1);
     } else if (e.key === "Escape") {
       e.preventDefault();
-      close(true);
+      close(true, true);
     } else if (e.key === "Tab") {
-      close(false);
+      close(false, true);
     } else if (e.key.length === 1 && /\S/.test(e.key)) {
       // Type-ahead: jump to the next item starting with that letter.
       const ch = e.key.toLowerCase();
@@ -399,9 +422,9 @@ export function SplashMenu({
     }
   };
 
-  const choose = (id: string) => {
+  const choose = (id: string, viaKeyboard: boolean) => {
     onSelect(id);
-    close(true);
+    close(true, viaKeyboard);
   };
 
   // Gooeyness: a bigger blur makes longer strands; the threshold keeps edges crisp.
@@ -468,7 +491,7 @@ export function SplashMenu({
             setRef={(el) => {
               itemRefs.current[i] = el;
             }}
-            onChoose={() => choose(it.id)}
+            onChoose={(viaKeyboard) => choose(it.id, viaKeyboard)}
             onHover={(on) => open && setHovered(on ? i : null)}
             onFocusItem={() => setActive(i)}
             onPress={() => kickSlosh(bubbles[i], sloshing, 0.7, 1)}
@@ -512,7 +535,7 @@ interface MenuItemProps {
   focusable: boolean;
   disabled: boolean;
   setRef: (el: HTMLButtonElement | null) => void;
-  onChoose: () => void;
+  onChoose: (viaKeyboard: boolean) => void;
   onHover: (on: boolean) => void;
   onFocusItem: () => void;
   onPress: () => void;
@@ -534,7 +557,7 @@ function MenuItem({ item, b, radius, active, focusable, disabled, setRef, onChoo
         tabIndex={focusable ? 0 : -1}
         aria-label={item.label}
         disabled={disabled}
-        onClick={onChoose}
+        onClick={(e) => onChoose(e.detail === 0)}
         onPointerEnter={() => onHover(true)}
         onPointerLeave={() => onHover(false)}
         onFocus={onFocusItem}
