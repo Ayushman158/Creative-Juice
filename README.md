@@ -215,7 +215,7 @@ A native button activated by click, so Space, Enter and assistive tech work as u
 
 ## Liquid meter
 
-For progress and amounts: uploads, storage, steps. A frosted tube fills with juice from left to right. When the value changes, the juice flows to it, its rounded front wobbles, then it settles and goes still. A meter at rest never moves.
+For progress and amounts: uploads, storage, steps. Peach-mango juice flows into a frosted tube from left to right, like liquid running along a pipe. It never overshoots or swings back: it eases into each new value, and a change that arrives mid-flow carries on at the same speed, so a stepwise upload reads as one pour. While it flows, the front stretches into a tongue that leans (the bottom leads), and faint current streaks run through the juice. At rest it is completely still.
 
 ### Install
 
@@ -246,16 +246,19 @@ import { LiquidMeter } from "./components/liquid-meter";
 
 | | 0 Subtle | 1 Juicy | 2 Extra |
 |---|---|---|---|
-| Flow | quick ease | smooth spring | spring with a slosh past the value |
-| Front | flat | rounded, wobbles on change | rounded, bigger wobble |
-| Moving | | | bubbles rise while it moves |
-| Complete | label + check | + soft glow | + squash |
+| Flow | quick ease | smooth, overdamped (never overshoots) | same, a little quicker |
+| Front | flat | rounded; stretches and leans while flowing | stretches further |
+| While flowing | | current streaks | + splashes ahead of the front |
+| Complete | label + check | + soft glow | + soft glow |
+
+Everything that moves is driven by the flow speed, so it fades out as the juice slows and stops when it stops.
 
 ### Colour and accessibility
 
-- Juice is coral deepened with ink (≈ `#E45B3F`), so the fill keeps 3.46:1 against the frosted tube (WCAG asks 3:1 for meaningful graphics). Red stays the hold button's danger colour and grape is the squish button's. Recolour with `--cj-meter-liquid`.
+- Juice: peach `color-mix(#FF7A2F 42%, #FFE4C8)` at the top into mango `#FF7A2F`. Recolour with `--cj-meter-liquid` (the mango tone). Red stays the hold button's danger colour and grape is the squish button's.
+- The juice against the pale tube is 2.19:1, below the 3:1 WCAG asks for graphics that carry meaning on their own. The value is always shown as text next to the bar, so nothing depends on the colour alone. If you hide the text, use a deeper `--cj-meter-liquid` (for example `#E85A0C`, 3.4:1).
 - `role="progressbar"` with `aria-valuenow`, the label as its name and the formatted text as `aria-valuetext`. Completion is announced once through a polite live region.
-- Motion only runs for about 1.4 s after a change. Reduced motion gets level 0. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
+- Reduced motion gets level 0. In forced colours the fill uses `Highlight` inside a `CanvasText` border.
 
 ## Demo
 

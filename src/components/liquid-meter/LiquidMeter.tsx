@@ -1,13 +1,23 @@
 import { useEffect, useId, useRef } from "react";
 import type { CSSProperties, ReactNode } from "react";
-import { animate, motion, useMotionValue, useReducedMotionConfig, useTransform } from "motion/react";
+import {
+  animate,
+  motion,
+  useMotionValue,
+  useMotionValueEvent,
+  useReducedMotionConfig,
+  useTransform,
+  useVelocity,
+} from "motion/react";
 import type { Transition } from "motion/react";
 import "./LiquidMeter.css";
 
 /*
-  Liquid meter: a frosted tube that fills with juice from left to right.
-  The juice only moves when the value changes: it flows to the new level,
-  its front edge wobbles, then it settles and goes still.
+  Liquid meter: a frosted tube that juice flows into, left to right, like
+  liquid running along a pipe. It never overshoots or swings back: the level
+  eases into each new value, and a change mid-flow carries on at the same
+  speed. Everything that moves is driven by how fast the juice is flowing,
+  so at rest the meter is completely still.
 */
 
 export type Juice = 0 | 1 | 2;
@@ -27,25 +37,18 @@ export interface LiquidMeterProps {
   style?: CSSProperties;
 }
 
-/** Per juice level: how the juice flows, how its rounded front wobbles on a change. */
+/** Per juice level. Springs are overdamped: they never pass the value. */
 const LEVEL = {
-  0: { flow: { duration: 0.25, ease: "easeOut" } as Transition, wobble: null, bubbles: 0, squash: false },
-  1: {
-    flow: { type: "spring", stiffness: 120, damping: 22 } as Transition,
-    wobble: { scaleX: [1, 1.5, 0.75, 1.1, 1], duration: 0.7 },
-    bubbles: 0,
-    squash: false,
-  },
-  2: {
-    flow: { type: "spring", stiffness: 140, damping: 11 } as Transition,
-    wobble: { scaleX: [1, 2, 0.5, 1.35, 0.85, 1.05, 1], duration: 0.9 },
-    bubbles: 3,
-    squash: true,
-  },
+  0: { flow: { duration: 0.25, ease: "easeOut" } as Transition, stretch: 0, lean: 0 },
+  1: { flow: { type: "spring", stiffness: 70, damping: 19 } as Transition, stretch: 1.6, lean: 12 },
+  2: { flow: { type: "spring", stiffness: 90, damping: 21 } as Transition, stretch: 2.6, lean: 18 },
 };
 
-/** How long the juice keeps moving after a change, ms. */
-const SETTLE_MS = 1400;
+/** Width of the rounded front element, px (matches the CSS). */
+const FRONT = 22;
+
+/** Flow speed (fraction of the tube per second) treated as "moving". */
+const MOVING = 0.01;
 
 const percent = (value: number, max: number) => `${Math.round((value / max) * 100)}%`;
 
@@ -68,53 +71,43 @@ export function LiquidMeter({
   const complete = clamped >= max;
 
   const progress = useMotionValue(fraction);
-  // The tank is the tube plus the 10 px rounded front; at 0 it sits fully left of the tube.
+  const speed = useVelocity(progress);
+  // The tank is the tube plus the rounded front; at 0 it sits fully left of the tube.
   const x = useTransform(progress, (p) => `${-(1 - p) * 100}%`);
+  // While flowing, the front stretches into a tongue and leans (bottom first).
+  const flowing = useTransform(speed, (v) => Math.min(Math.max(v, 0) * 4, 1));
+  const frontScale = useTransform(flowing, (f) => 1 + f * cfg.stretch);
+  const frontLean = useTransform(flowing, (f) => f * cfg.lean);
+  // Splashes and streaks fade with the flow.
+  const spray = useTransform(flowing, (f) => (level > 0 ? f : 0));
+  // Splashes leave from the tip of the stretched front (22 px wide at rest).
+  const tip = useTransform(frontScale, (s) => FRONT * (s - 1));
+
   const root = useRef<HTMLDivElement>(null);
   const liveRef = useRef<HTMLSpanElement>(null);
-  const edgeRef = useRef<HTMLSpanElement>(null);
-  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const shown = useRef(fraction);
   const labelId = useId();
 
   useEffect(() => {
-    const el = root.current;
     // Only a real change moves the juice (React may run this effect twice on mount).
     if (fraction === shown.current) return;
     shown.current = fraction;
     const controls = animate(progress, fraction, cfg.flow);
-    // Moving: the front wobbles, bubbles run, then everything goes still.
-    if (edgeRef.current && cfg.wobble) {
-      const { scaleX, duration } = cfg.wobble;
-      animate(edgeRef.current, { scaleX: [...scaleX] }, { duration, ease: "easeOut" });
-    }
-    if (el && level > 0) {
-      el.dataset.moving = "";
-      if (settle.current) clearTimeout(settle.current);
-      settle.current = setTimeout(() => {
-        delete el.dataset.moving;
-      }, SETTLE_MS);
-    }
     return () => controls.stop();
-  }, [fraction, cfg.flow, cfg.wobble, level, progress]);
+  }, [fraction, cfg.flow, progress]);
 
-  // Completion: a small squash at Extra, and one announcement.
+  // Moving or still: drives the CSS animations without re-rendering.
+  useMotionValueEvent(speed, "change", (v) => {
+    const el = root.current;
+    if (!el) return;
+    if (Math.abs(v) > MOVING) el.dataset.moving = "";
+    else delete el.dataset.moving;
+  });
+
+  // Completion: announced once.
   useEffect(() => {
-    const el = root.current?.querySelector<HTMLElement>(".cj-meter__tube");
-    if (!complete) {
-      if (liveRef.current) liveRef.current.textContent = "";
-      return;
-    }
-    if (liveRef.current) liveRef.current.textContent = completeLabel ?? "Complete";
-    if (cfg.squash && el) {
-      animate(el, { scaleY: [1, 0.82, 1.08, 1], scaleX: [1, 1.015, 0.995, 1] }, { duration: 0.55, ease: "easeOut" });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [complete]);
-
-  useEffect(() => () => {
-    if (settle.current) clearTimeout(settle.current);
-  }, []);
+    if (liveRef.current) liveRef.current.textContent = complete ? (completeLabel ?? "Complete") : "";
+  }, [complete, completeLabel]);
 
   const valueText = complete && completeLabel ? completeLabel : format(clamped, max);
 
@@ -149,18 +142,25 @@ export function LiquidMeter({
         aria-valuetext={valueText}
       >
         <motion.span className="cj-meter__tank" style={{ x }} aria-hidden="true">
-          <span className="cj-meter__body" />
-          <span className="cj-meter__edge" ref={edgeRef} />
-          {cfg.bubbles > 0 && (
-            <span className="cj-meter__bubbles">
-              {Array.from({ length: cfg.bubbles }, (_, i) => (
-                <span
-                  key={i}
-                  className="cj-meter__bubble"
-                  style={{ "--x": `${18 + i * 27}%`, "--d": `${i * 0.35}s` } as CSSProperties}
-                />
+          <span className="cj-meter__body">
+            {level > 0 && (
+              <motion.span className="cj-meter__streaks" style={{ opacity: spray }}>
+                <span className="cj-meter__streak" />
+                <span className="cj-meter__streak" />
+                <span className="cj-meter__streak" />
+              </motion.span>
+            )}
+          </span>
+          <motion.span
+            className="cj-meter__front"
+            style={{ scaleX: frontScale, skewX: frontLean, originX: 0, originY: 0.5 }}
+          />
+          {level === 2 && (
+            <motion.span className="cj-meter__splash" style={{ opacity: spray, x: tip }}>
+              {Array.from({ length: 4 }, (_, i) => (
+                <span key={i} className="cj-meter__drop" />
               ))}
-            </span>
+            </motion.span>
           )}
         </motion.span>
         <span className="cj-meter__frost" aria-hidden="true" />
