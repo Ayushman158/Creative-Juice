@@ -79,10 +79,10 @@ interface Bubble extends SloshValues {
 function GooBlob({ b, radius, angle, juiciness, pad }: { b: Bubble; radius: number; angle: number; juiciness: number; pad: number }) {
   const size = useTransform([b.x, b.y], ([x, y]: number[]) => 0.5 + 0.5 * Math.min(1, Math.hypot(x, y) / radius));
   // Stretch follows speed while moving. When the bubble stops, it relaxes to
-  // exactly round with a small jelly wobble (the spring), instead of keeping
-  // the last frame's stretch.
+  // exactly round instead of keeping the last frame's stretch.
   const raw = useMotionValue(1);
-  const stretch = useSpring(raw, { stiffness: 320, damping: 11 + (1 - juiciness) * 10 });
+  // Critically damped: back to exactly round, without a lingering wobble.
+  const stretch = useSpring(raw, { stiffness: 320, damping: 34 });
   const still = useRef<ReturnType<typeof setTimeout> | null>(null);
   const onMove = () => {
     const v = Math.hypot(b.x.getVelocity(), b.y.getVelocity());
@@ -135,13 +135,21 @@ function Neck({ b, radius, angle, gooeyness }: { b: Bubble; radius: number; angl
   );
 }
 
-/** A droplet that lags behind its bubble, so the goo stretches into a strand. */
+/**
+  A droplet that lags behind its bubble, so the goo stretches into a strand.
+  Its size follows how far behind it is: once it catches up it shrinks to
+  nothing and is absorbed, so a formed bubble is a clean circle.
+*/
 function Trail({ b, juiciness }: { b: Bubble; juiciness: number }) {
-  const spring = { stiffness: 220 - juiciness * 90, damping: 14 + (1 - juiciness) * 8 };
+  // Close to critically damped: it trails, but never bounces around the bubble.
+  const spring = { stiffness: 260 - juiciness * 80, damping: 26 + (1 - juiciness) * 6 };
   const x = useSpring(b.x, spring);
   const y = useSpring(b.y, spring);
-  const size = ITEM * (0.3 + 0.18 * juiciness);
-  return <motion.span className="cj-splash__blob" style={{ x, y, width: size, height: size, margin: -size / 2 }} />;
+  const full = ITEM * (0.3 + 0.18 * juiciness);
+  const scale = useTransform([x, y, b.x, b.y], ([tx, ty, bx, by]: number[]) =>
+    Math.min(1, Math.hypot(bx - tx, by - ty) / (ITEM * 0.35)),
+  );
+  return <motion.span className="cj-splash__blob" style={{ x, y, scale, width: full, height: full, margin: -full / 2 }} />;
 }
 
 /** One droplet thrown out in an arc, then gone. */
